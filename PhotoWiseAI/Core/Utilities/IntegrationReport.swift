@@ -23,6 +23,10 @@ struct IntegrationReportView: View {
             }
     }
 
+    private static func biggestPhoto(_ all: [IndexedPhoto]) -> PhotoAssetRecord? {
+        all.map(\.asset).filter { $0.kind == .image }.max { a, b in a.megapixels < b.megapixels }
+    }
+
     private static func run(_ progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> String {
         let library = PhotoKitLibrary(), analyzer = PhotoKitAnalyzer(), index = try PhotoIndex.inMemory()
         var out: [String: String] = ["access": PhotoKitLibrary.currentAccess().rawValue, "photoKitCount": "\(PHAsset.fetchAssets(with: nil).count)"]
@@ -45,11 +49,14 @@ struct IntegrationReportView: View {
         let s = try await index.stats()
         out["local"] = "\(s.localOriginals)"
         out["cloud"] = "\(s.cloudOriginals)"
-        out["slices"] = "\(s.otherPhotos + s.screenshots + s.videos == s.totalAssets && s.otherPhotoBytes + s.screenshotBytes + s.videoBytes == s.totalBytes)"
+        let countsAgree = s.otherPhotos + s.screenshots + s.videos == s.totalAssets
+        let bytesAgree = s.otherPhotoBytes + s.screenshotBytes + s.videoBytes == s.totalBytes
+        out["slices"] = countsAgree && bytesAgree ? "true" : "false"
         // What the screens would really get, at each level, on this display.
-        if let big = all.map(\.asset).filter({ $0.kind == .image }).max(by: { $0.pixelWidth * $0.pixelHeight < $1.pixelWidth * $1.pixelHeight }) {
+        if let big = Self.biggestPhoto(all) {
             out["biggest"] = "\(big.pixelWidth)x\(big.pixelHeight)"
-            for (level, w, h, fills) in [(ImageLevel.grid, 130.0, 130.0, true), (.review, 180, 240, false), (.full, 400, 700, false)] {
+            let places: [(ImageLevel, Double, Double, Bool)] = [(.grid, 130, 130, true), (.review, 180, 240, false), (.full, 400, 700, false)]
+            for (level, w, h, fills) in places {
                 let request = ImageRequest(asset: big, level: level, viewWidth: w, viewHeight: h, scale: 3, fills: fills)
                 var last = "none", previews = 0
                 for await e in AssetImages.shared.pipeline.events(for: request, allowNetwork: false) {
@@ -69,7 +76,8 @@ struct IntegrationReportView: View {
             _ = try await analyzer.analyze(PhotoAssetRecord(id: "missing/L0/001", kind: .image, creationDate: nil, pixelWidth: 1, pixelHeight: 1), classify: false)
         } catch let failure as AnalysisFailure { out["missing"] = failure.reason.rawValue }
         out["missingExists"] = "\(await library.existing(["missing/L0/001"]).count)"
-        return out.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: "\n")
+        let lines: [String] = out.map { pair -> String in pair.key + "=" + pair.value }
+        return lines.sorted().joined(separator: "\n")
     }
 }
 #endif

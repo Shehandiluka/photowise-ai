@@ -24,7 +24,7 @@ final class NetworkPolicy: @unchecked Sendable {
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
-            lock.withLock { online = path.status == .satisfied; metered = path.isExpensive || path.isConstrained }
+            lock.withLock { self.online = path.status == .satisfied; self.metered = path.isExpensive || path.isConstrained }
         }
         monitor.start(queue: DispatchQueue(label: "com.swiftlabslk.photowiseai.network"))
     }
