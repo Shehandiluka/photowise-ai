@@ -25,10 +25,15 @@ jobs:
         env: { PHOTOWISE_BENCH: "1" }
         run: set -o pipefail; swift test -c release -Xswiftc -enable-testing --filter "ScaleTests|testVisionThroughput" 2>&1 | grep -E "error|BENCH|Executed"
   app:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Select the newest stable Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
+          xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - run: brew install xcodegen && xcodegen generate
       - name: Build for testing
         run: |
