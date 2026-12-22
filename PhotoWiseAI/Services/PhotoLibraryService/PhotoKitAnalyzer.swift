@@ -18,10 +18,12 @@ struct PhotoKitAnalyzer: AssetAnalyzer {
             preview = try await PreviewRequest.image(for: asset, edge: 256, mode: .fastFormat)
         }
         guard let image = preview.image else { throw AnalysisFailure(preview.isInCloud || cloudOnly == true ? .cloudOnly : .undecodable) }
-        guard let upright = image.uprightCGImage else { throw AnalysisFailure(.undecodable) }
         let wanted = min(Self.previewEdge, CGFloat(max(record.pixelWidth, record.pixelHeight)))
-        let isFull = CGFloat(max(upright.width, upright.height)) >= wanted * 0.9
-        let result = try autoreleasepool { try VisionAnalyzer.analyze(upright, asset: record, isFullPreview: isFull, classify: classify) }
+        let result = try await BlockingWork.run {
+            guard let upright = image.uprightCGImage else { throw AnalysisFailure(.undecodable) }
+            let isFull = CGFloat(max(upright.width, upright.height)) >= wanted * 0.9
+            return try VisionAnalyzer.analyze(upright, asset: record, isFullPreview: isFull, classify: classify)
+        }
         return (result, cloudOnly)
     }
 

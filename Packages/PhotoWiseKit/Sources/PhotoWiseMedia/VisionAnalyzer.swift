@@ -25,6 +25,18 @@ extension LumaImage {
     }
 }
 
+/// Vision's `perform` blocks its thread while waiting for work it has queued elsewhere. Blocking Swift's small shared
+/// thread pool that way can stall the whole app, so all image analysis runs on this queue instead.
+public enum BlockingWork {
+    private static let queue = DispatchQueue(label: "com.swiftlabslk.photowiseai.analysis", qos: .utility, attributes: .concurrent)
+
+    public static func run<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+        try await withCheckedThrowingContinuation { continuation in
+            queue.async { continuation.resume(with: Result { try autoreleasepool { try body() } }) }
+        }
+    }
+}
+
 /// On-device Vision requests. Nothing here touches the network.
 public enum VisionAnalyzer {
     /// 768 normalised values. Pinned, because distances from different revisions are not comparable.

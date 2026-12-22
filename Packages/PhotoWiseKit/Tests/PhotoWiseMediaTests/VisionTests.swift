@@ -120,6 +120,22 @@ final class VisionTests: XCTestCase {
         XCTAssertNil(try VisionAnalyzer.analyze(scene(3), asset: asset, isFullPreview: false, classify: false).quality?.sharpness)
     }
 
+    /// Many analyses started at once, with the model probe racing them, must all finish.
+    func testManyConcurrentAnalysesDoNotStall() async throws {
+        let image = scene(9), asset = PhotoAssetRecord(id: "x", kind: .image, creationDate: nil, pixelWidth: 4032, pixelHeight: 3024)
+        let done = try await withThrowingTaskGroup(of: Int.self) { group in
+            for i in 0..<16 {
+                group.addTask {
+                    if i % 4 == 0 { _ = try await BlockingWork.run { VisionAnalyzer.hasWorkingFeaturePrints } }
+                    _ = try await BlockingWork.run { try VisionAnalyzer.analyze(image, asset: asset, isFullPreview: true, classify: true) }
+                    return 1
+                }
+            }
+            return try await group.reduce(0, +)
+        }
+        XCTAssertEqual(done, 16)
+    }
+
     func testVisionThroughput() throws {
         let image = scene(5), asset = PhotoAssetRecord(id: "x", kind: .image, creationDate: nil, pixelWidth: 4032, pixelHeight: 3024)
         let t = Date()

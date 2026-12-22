@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import Photos
 import PhotoWiseCore
+import PhotoWiseMedia
 import UIKit
 
 /// App-wide state: access, scanning, the dashboard numbers and the deletion selection.
@@ -60,7 +61,7 @@ final class AppModel {
         await refresh()
         hasLoaded = true
         observeLibrary()
-        canFindSimilar = await Task.detached(priority: .utility) { VisionSupport.canFindSimilar }.value
+        canFindSimilar = (try? await BlockingWork.run { VisionSupport.canFindSimilar }) ?? false
     }
 
     func refreshAccess() {
