@@ -6,11 +6,11 @@ enum AppTab: Hashable { case home, clean, library, storage, settings }
 
 enum Route: Hashable {
     case scan
-    case groups(GroupType)
-    case review([GroupType], startAt: String?)
+    case groups(GroupType, MediaKind?)
+    case review([GroupType], MediaKind?, GroupOrder, startAt: String?)
     case screenshots
     case blurry
-    case videos
+    case videos(recordingsOnly: Bool)
     case category(PhotoCategory)
     case skipped
     case googlePhotos
@@ -55,9 +55,9 @@ struct MainTabs: View {
         @Bindable var coordinator = coordinator
         TabView(selection: $coordinator.tab) {
             stack(.home) { DashboardView() }.tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
-            stack(.clean) { CleanView() }.tabItem { Label("Clean", systemImage: "wand.and.stars") }.tag(AppTab.clean)
+            stack(.clean) { CleanView() }.tabItem { Label("Clean", systemImage: "sparkles") }.tag(AppTab.clean)
             stack(.library) { LibraryView() }.tabItem { Label("Library", systemImage: "photo.on.rectangle") }.tag(AppTab.library)
-            stack(.storage) { StorageView() }.tabItem { Label("Storage", systemImage: "chart.bar.xaxis") }.tag(AppTab.storage)
+            stack(.storage) { StorageView() }.tabItem { Label("Storage", systemImage: "internaldrive") }.tag(AppTab.storage)
             stack(.settings) { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(AppTab.settings)
         }
         .tint(Theme.keep)
@@ -75,18 +75,18 @@ struct MainTabs: View {
             }
             if !model.selection.isEmpty { SelectionBar() }
         }
-        .animation(.snappy, value: model.selection.isEmpty)
+        .animation(Motion.standard, value: model.selection.isEmpty)
     }
 
     @ViewBuilder
     private func destination(_ route: Route) -> some View {
         switch route {
         case .scan: ScanView()
-        case .groups(let type): GroupListView(type: type)
-        case .review(let types, let id): ReviewView(types: types, startAt: id)
+        case .groups(let type, let kind): GroupListView(type: type, kind: kind)
+        case .review(let types, let kind, let order, let id): ReviewView(types: types, kind: kind, order: order, startAt: id)
         case .screenshots: PhotoGridView(kind: .screenshots)
         case .blurry: PhotoGridView(kind: .blurry)
-        case .videos: VideosView()
+        case .videos(let recordings): VideosView(recordingsOnly: recordings)
         case .category(let c): PhotoGridView(kind: .category(c))
         case .skipped: PhotoGridView(kind: .skipped)
         case .googlePhotos: GooglePhotosView()

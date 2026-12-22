@@ -141,3 +141,19 @@ def video(im, name, seconds, when, size, rate):
 video(landscape(81, "dusk", sea=True), "IMG_0301.MP4", 8, day(2023, 7, 1), "1920x1080", "4M")
 video(landscape(82, "noon"), "IMG_0302.MP4", 5, day(2024, 1, 9), "1280x720", "1500k")
 video(screenshot(1).crop((0, 0, 1178, 2096)), "RPReplay_Final1712000000.MP4", 4, day(2024, 4, 1), "720x1280", "900k")
+
+# A portrait stored sideways with an EXIF rotation, the way phones save them. The sun must end up at the top.
+im = landscape(91, "gold").resize((4032, 3024), Image.LANCZOS).crop((880, 0, 3148, 3024))
+s = day(2022, 9, 9).strftime("%Y:%m:%d %H:%M:%S")
+im.transpose(Image.ROTATE_90).save(f"{out}/IMG_0401.JPG", quality=85, exif=piexif.dump({"0th": {piexif.ImageIFD.Orientation: 6}, "Exif": {piexif.ExifIFD.DateTimeOriginal: s}}))
+
+def clip(scenes, name, when, size, rate):
+    """Two seconds of each scene, so a video has several different moments."""
+    parts = []
+    for k, im in enumerate(scenes): im.save(f"/tmp/pw_{k}.png"); parts += ["-loop", "1", "-t", "2", "-i", f"/tmp/pw_{k}.png"]
+    chain = "".join(f"[{k}:v]scale={size},setsar=1[v{k}];" for k in range(len(scenes))) + "".join(f"[v{k}]" for k in range(len(scenes))) + f"concat=n={len(scenes)}:v=1,fps=30[o]"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *parts, "-filter_complex", chain, "-map", "[o]", "-c:v", "libx264", "-b:v", rate, "-pix_fmt", "yuv420p", "-metadata", "creation_time=" + when.strftime("%Y-%m-%dT%H:%M:%SZ"), f"{out}/{name}"], check=True)
+a, b, c, d, e = landscape(101, "dawn"), city(102), landscape(103, "noon", sea=True), landscape(104, "dusk"), landscape(105, "mist")
+clip([a, b, c, d, e], "IMG_0311.MP4", day(2023, 11, 5), "1440:1080", "3M")
+clip([a, b, c, d, e], "VID-20231106-WA0001.MP4", day(2023, 11, 6), "640:480", "500k")  # the same video, as a chat app saves it
+clip([a, c, e, b, city(106)], "VID-20231107-WA0002.MP4", day(2023, 11, 7), "1440:1080", "3M")  # same opening and length, different video

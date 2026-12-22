@@ -30,11 +30,14 @@ public protocol AssetAnalyzer: Sendable {
     func analyze(_ asset: PhotoAssetRecord, classify: Bool) async throws -> (record: ImageAnalysisRecord, isCloudOnly: Bool?)
     /// A digest of the original file bytes, or nil if they are not on this device. Must never download.
     func contentHash(of asset: PhotoAssetRecord) async throws -> String?
+    /// Hashes of frames through the video, or nil if it is not on this device. Must never download.
+    func videoSignature(of asset: PhotoAssetRecord) async throws -> VideoSignature?
     /// Whether feature prints can be made right now. When true, items that lack one are analysed again.
     func producesFeaturePrints() async -> Bool
 }
 
 extension AssetAnalyzer {
+    public func videoSignature(of asset: PhotoAssetRecord) async throws -> VideoSignature? { nil }
     public func producesFeaturePrints() async -> Bool { false }
 }
 
@@ -216,8 +219,9 @@ public actor ScanEngine {
         }
         if await discovered.value == 0, access == .full, try await index.stats(policy: options.policy).totalAssets > 0 { throw ScanError.libraryLooksEmpty }
         try await index.pruneUnseen(pass: pass)
+        try await index.requeueStale()
         if options.retrySkipped {
-            try await index.requeueSkippedAndStale()
+            try await index.requeueSkipped()
             if await analyzer.producesFeaturePrints() { try await index.requeueMissingFeaturePrints() }
         }
 
@@ -270,6 +274,13 @@ public actor ScanEngine {
             } catch let e where !(e is CancellationError) && !(e is DatabaseError) {
                 unverified += 1
             }
+        }
+
+        for asset in try await index.videoSignatureCandidates() {
+            try await checkpoint(progress, report)
+            do {
+                if let s = try await analyzer.videoSignature(of: asset) { try await index.saveVideoSignature(s, for: asset.id) }
+            } catch let e where !(e is CancellationError) && !(e is DatabaseError) {}
         }
 
         // 4. Group.

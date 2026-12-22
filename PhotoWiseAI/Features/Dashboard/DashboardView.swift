@@ -1,140 +1,215 @@
+import Charts
 import PhotoWiseCore
 import SwiftUI
 
 struct DashboardView: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppCoordinator.self) private var coordinator
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.l) {
+                header
                 if !model.access.canRead {
                     AccessNeeded()
+                    assistant
                 } else if !model.hasLoaded {
-                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
+                    Skeleton()
                 } else {
-                    library
-                    if model.isScanning { ScanningCard() } else if !model.hasScanned { firstScan } else { results }
+                    if model.access == .limited { limited }
+                    if model.stats.totalAssets > 0 { LibraryCard() }
+                    ScanCard()
                     if let message = model.scanMessage { Notice(symbol: "info.circle", text: message) }
-                    if model.stats.deletedCount > 0 { cleaned }
-                    NavigationLink(value: Route.googlePhotos) {
-                        LinkRow(symbol: "cloud", title: "Google Photos Assistant", detail: "Check your backup before you delete")
+                    if model.hasScanned {
+                        savings
+                        recommendations
+                        quickActions
                     }
+                    if model.years.count > 1 { YearCard(years: model.years) }
+                    assistant
                 }
             }
-            .padding(16)
+            .padding(.horizontal, Space.l).padding(.bottom, Space.xl)
+            .animation(Motion.standard, value: model.isScanning)
         }
         .screenBackground()
         .foregroundStyle(Theme.ink)
         .navigationTitle("PhotoWise AI")
         .toolbar {
-            if model.hasScanned && !model.isScanning {
+            if model.hasScanned && !model.isScanning && model.access.canRead {
                 Button("Scan again", systemImage: "arrow.clockwise") { model.startScan() }
             }
         }
         .refreshable { await model.refresh() }
     }
 
-    private var library: some View {
+    private var header: some View {
+        Text(greeting + ". " + status).font(.subheadline).foregroundStyle(Theme.secondaryInk).accessibilityIdentifier("homeStatus")
+    }
+
+    private var greeting: String {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: return "Good morning"
+        case 12..<18: return "Good afternoon"
+        default: return "Good evening"
+        }
+    }
+
+    private var status: String {
+        if model.isScanning { return "A scan is running." }
+        guard let s = model.lastSession, model.hasScanned else { return "Your library hasn’t been scanned yet." }
+        let when = (s.completionDate ?? s.startDate).formatted(.relative(presentation: .named))
+        switch s.status {
+        case .completed: return "Whole library checked \(when)."
+        case .partial: return "Checked \(when), with some gaps."
+        default: return "Last scan stopped \(when)."
+        }
+    }
+
+    private var limited: some View {
+        NavigationLink(value: Route.permissions) {
+            Notice(symbol: "photo.badge.exclamationmark", text: "Limited access. Everything here covers only the photos you picked. Tap to change.")
+        }
+    }
+
+    /// Two separate facts. What might be saved is never added to what was.
+    private var savings: some View {
         Card {
-            if model.stats.totalAssets > 0 {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.stats.totalAssets.formatted()).font(.figure).accessibilityIdentifier("totalAssets")
-                    Text("\(plural(model.stats.images, "photo")) and \(plural(model.stats.videos, "video")), \(model.stats.exactSizeCount == model.stats.totalAssets ? "" : "about ")\(model.stats.totalBytes.fileSizeText)")
-                        .font(.subheadline).foregroundStyle(Theme.secondaryInk)
-                }
-                .accessibilityElement(children: .combine)
-                if model.years.count > 1 { YearStrip(years: model.years) }
-            } else {
-                Text("Your library, not scanned yet").font(.headline)
-                Text("The scan reads small previews only. Originals are never downloaded from iCloud.")
-                    .font(.subheadline).foregroundStyle(Theme.secondaryInk)
-            }
-            if model.access == .limited {
-                NavigationLink(value: Route.permissions) {
-                    Notice(symbol: "photo.badge.exclamationmark", text: "Limited access. These numbers cover only the photos you picked.")
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: Space.xl) { possible; freed }
+                VStack(alignment: .leading, spacing: Space.m) { possible; freed }
             }
         }
     }
-
-    private var firstScan: some View {
-        Button("Scan my library") {
-            model.startScan()
-            coordinator.paths[.home, default: []].append(.scan)
+    private var possible: some View {
+        figure(model.stats.potentialSavings.fileSizeText, "Could be freed", "An estimate, from \(plural(model.stats.extraCopies, "extra copy", "extra copies"))", Theme.keep)
+    }
+    private var freed: some View {
+        figure(model.stats.deletedBytes.fileSizeText, "Deleted so far", model.stats.deletedCount == 0 ? "Nothing yet" : "\(plural(model.stats.deletedCount, "item")), confirmed by Photos", Theme.ink)
+    }
+    private func figure(_ value: String, _ title: String, _ detail: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.subheadline.weight(.semibold))
+            Text(value).font(.smallFigure).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+            Text(detail).font(.footnote).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(PrimaryButtonStyle())
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private var results: some View {
+    private var recommendations: some View {
         let s = model.stats
-        let waiting = GroupType.allCases.reduce(0) { $0 + (s.groupCounts[$1] ?? 0) }
-        Card {
-            Text("Ready to review").font(.headline)
-            if waiting == 0 {
-                Text("No matching photos are waiting for a decision.").font(.subheadline).foregroundStyle(Theme.secondaryInk)
+        let copies = model.waiting([.exact, .near]), similar = model.waiting([.similar, .burst], .image)
+        let rows: [(Route, String, String, String, String)] = [
+            (.review([.exact, .near], nil, .savings, startAt: nil), "doc.on.doc", "Duplicates", "\(plural(copies.groups, "group")) to review", copies.extra > 0 ? copies.extra.fileSizeText : ""),
+            (.review([.similar, .burst], .image, .savings, startAt: nil), "rectangle.on.rectangle.angled", "Similar shots", "\(plural(similar.groups, "group")) to review", ""),
+            (.videos(recordingsOnly: false), "film", "Large videos", plural(s.videos, "video"), s.videoBytes.fileSizeText),
+            (.screenshots, "camera.viewfinder", "Screenshots", plural(s.screenshots, "screenshot"), s.screenshotBytes.fileSizeText),
+            (.blurry, "drop.halffull", "Blurry photos", plural(s.blurry, "photo"), model.blurryBytes.fileSizeText),
+        ]
+        let counts = [copies.groups, similar.groups, s.videos, s.screenshots, s.blurry]
+        return VStack(spacing: Space.m) {
+            SectionTitle("Worth a look").padding(.top, Space.s)
+            if counts.allSatisfy({ $0 == 0 }) {
+                Card { Text("Nothing stands out. Your library looks tidy.").foregroundStyle(Theme.secondaryInk) }
             } else {
-                if s.potentialSavings > 0 {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(s.potentialSavings.fileSizeText).font(.figure).foregroundStyle(Theme.keep)
-                        Text("possible saving from \(plural(s.extraCopies, "extra copy", "extra copies")). An estimate, until you delete and empty Recently Deleted.")
-                            .font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                VStack(spacing: 0) {
+                    ForEach(rows.indices.filter { counts[$0] > 0 }, id: \.self) { i in
+                        NavigationLink(value: rows[i].0) { ListRow(symbol: rows[i].1, title: rows[i].2, detail: rows[i].3, trailing: rows[i].4) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier(i == 0 ? "startReview" : "recommend\(i)")
+                        if i != rows.indices.filter({ counts[$0] > 0 }).last { Divider().padding(.leading, 64) }
                     }
-                    .accessibilityElement(children: .combine)
                 }
-                NavigationLink(value: Route.review(GroupType.allCases, startAt: nil)) { Text("Start Smart Review") }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("startReview")
-                Text("\(plural(waiting, "group")) waiting, copies first").font(.footnote).foregroundStyle(Theme.secondaryInk)
-            }
-        }
-        if s.pending > 0 {
-            Card {
-                Text("Scan not finished").font(.headline)
-                Text("\(plural(s.pending, "item")) left to check. PhotoWise continues where it stopped.").font(.subheadline).foregroundStyle(Theme.secondaryInk)
-                Button("Continue scan") { model.startScan(retrySkipped: false) }.buttonStyle(QuietButtonStyle(color: Theme.keep))
-            }
-        }
-        if s.skipped > 0 {
-            NavigationLink(value: Route.skipped) {
-                LinkRow(symbol: "icloud.slash", title: "\(plural(s.skipped, "item")) not checked", detail: "See why, and what to do about it")
+                .background(Theme.surface, in: .rect(cornerRadius: Radius.card))
             }
         }
     }
 
-    private var cleaned: some View {
-        Card {
-            Text("Deleted with PhotoWise").font(.headline)
-            Text("\(plural(model.stats.deletedCount, "item")), \(model.stats.deletedBytes.fileSizeText)").font(.smallFigure)
-            Text("Space comes back once Recently Deleted is emptied, or after 30 days.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+    private var quickActions: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.m)], spacing: Space.m) {
+            quick("Clean duplicates", "square.on.square", .groups(.near, nil))
+            quick("Review similar", "photo.stack", .groups(.similar, .image))
+            quick("Find large videos", "film", .videos(recordingsOnly: false))
+            Button { model.startScan() } label: { quickLabel("Analyze library", "wand.and.rays") }.buttonStyle(QuietButtonStyle()).disabled(model.isScanning)
         }
+    }
+    private func quick(_ title: String, _ symbol: String, _ route: Route) -> some View {
+        NavigationLink(value: route) { quickLabel(title, symbol) }.buttonStyle(QuietButtonStyle())
+    }
+    private func quickLabel(_ title: String, _ symbol: String) -> some View {
+        Label(title, systemImage: symbol).lineLimit(2).minimumScaleFactor(0.85)
+    }
+
+    private var assistant: some View {
+        NavigationLink(value: Route.googlePhotos) {
+            ListRow(symbol: "cloud", title: "Google Photos Assistant", detail: "Check your backup before you delete").background(Theme.surface, in: .rect(cornerRadius: Radius.card))
+        }
+        .buttonStyle(.plain)
     }
 }
 
-/// The library as a strip of film, one frame per year, tall where there is a lot.
-private struct YearStrip: View {
-    let years: [(year: Int, count: Int, bytes: Int64)]
+/// How much there is, counted once. Screenshots are part of the photos.
+private struct LibraryCard: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        let s = model.stats
+        Card {
+            HStack(alignment: .firstTextBaseline, spacing: Space.xl) {
+                count(s.images, "Photos", Theme.keep)
+                count(s.videos, "Videos", Theme.video)
+                Spacer(minLength: 0)
+            }
+            SplitBar(parts: [.init(id: "p", value: Double(s.imageBytes), color: Theme.keep), .init(id: "v", value: Double(s.videoBytes), color: Theme.video)])
+            Text("\(s.totalAssets.formatted()) items, \(s.exactSizeCount == s.totalAssets ? "" : "about ")\(s.totalBytes.fileSizeText) of originals")
+                .font(.subheadline.weight(.semibold)).accessibilityIdentifier("totalAssets")
+            Text("The size of the originals wherever they are kept. With Optimize iPhone Storage on, many of them take little room on this iPhone.")
+                .font(.footnote).foregroundStyle(Theme.secondaryInk)
+        }
+    }
+    private func count(_ n: Int, _ title: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(n.formatted()).font(.figure).lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                Text(title).font(.subheadline).foregroundStyle(Theme.secondaryInk)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Start, watch, continue: always the one thing that makes sense now.
+struct ScanCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppCoordinator.self) private var coordinator
 
     var body: some View {
-        let peak = max(1, years.map(\.count).max() ?? 1)
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(years, id: \.year) { y in
-                    VStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Theme.keep.opacity(0.35 + 0.65 * Double(y.count) / Double(peak)))
-                            .frame(width: 34, height: max(6, 56 * CGFloat(y.count) / CGFloat(peak)))
-                        Text(String(y.year % 100).count == 1 ? "’0\(y.year % 100)" : "’\(y.year % 100)")
-                            .font(.caption2.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
-                    }
-                    .accessibilityElement()
-                    .accessibilityLabel("\(String(y.year)): \(plural(y.count, "item"))")
+        if model.isScanning { ScanningCard() } else if !model.hasScanned {
+            Card {
+                Text("See what’s worth clearing").font(.headline)
+                Text("PhotoWise looks at small previews on this iPhone. Your originals are not downloaded.").font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                Button("Scan my library") {
+                    model.startScan()
+                    coordinator.paths[coordinator.tab, default: []].append(.scan)
+                }
+                .buttonStyle(PrimaryButtonStyle())
+            }
+        } else {
+            if model.stats.pending > 0 {
+                Card {
+                    Text("Scan not finished").font(.headline)
+                    Text("\(plural(model.stats.pending, "item")) left. PhotoWise continues where it stopped.").font(.subheadline).foregroundStyle(Theme.secondaryInk)
+                    Button("Resume scan") { model.startScan(retrySkipped: false) }.buttonStyle(PrimaryButtonStyle())
                 }
             }
-            .frame(minHeight: 78, alignment: .bottom)
+            if model.stats.skipped > 0 {
+                NavigationLink(value: Route.skipped) {
+                    ListRow(symbol: "icloud", title: "\(plural(model.stats.skipped, "item")) not checked yet", detail: "Mostly previews that are still in iCloud", color: Theme.caution)
+                        .background(Theme.surface, in: .rect(cornerRadius: Radius.card))
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .defaultScrollAnchor(.trailing)
     }
 }
 
@@ -144,38 +219,76 @@ struct ScanningCard: View {
         NavigationLink(value: Route.scan) {
             Card {
                 let p = model.progress ?? ScanProgress()
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     Text(p.isPaused ? "Scan paused" : p.stage.title).font(.headline)
                     Spacer()
-                    Text(p.fraction.formatted(.percent.precision(.fractionLength(0)))).font(.smallFigure)
+                    Text(p.fraction.formatted(.percent.precision(.fractionLength(0)))).font(.smallFigure).contentTransition(.numericText())
                 }
-                ProgressView(value: p.fraction).tint(Theme.keep)
+                ProgressView(value: p.fraction).tint(Theme.keep).animation(Motion.standard, value: p.fraction)
                 Text("Tap for details").font(.footnote).foregroundStyle(Theme.secondaryInk)
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier("scanningCard")
     }
 }
 
-struct LinkRow: View {
+/// Size per year, photos and videos stacked. Touch a year to read it.
+struct YearCard: View {
+    let years: [YearTotal]
+    @State private var picked: String?
+
+    private func name(_ y: YearTotal) -> String { String(y.year) }
+    private var current: YearTotal? { years.first { name($0) == picked } }
+
+    var body: some View {
+        Card {
+            HStack(alignment: .firstTextBaseline) {
+                Text("By year taken").font(.headline)
+                Spacer()
+                if let c = current { Text("\(name(c)): \(plural(c.count, "item")), \(c.bytes.fileSizeText)").font(.footnote.monospacedDigit()).foregroundStyle(Theme.secondaryInk) }
+            }
+            Chart(years) { y in
+                BarMark(x: .value("Year", name(y)), y: .value("Photos", y.photoBytes)).foregroundStyle(Theme.keep).opacity(picked == nil || picked == name(y) ? 1 : 0.4)
+                BarMark(x: .value("Year", name(y)), y: .value("Videos", y.videoBytes)).foregroundStyle(Theme.video).opacity(picked == nil || picked == name(y) ? 1 : 0.4)
+            }
+            .chartXSelection(value: $picked)
+            .chartXAxis { AxisMarks(values: labels) { v in AxisValueLabel { if let s = v.as(String.self) { Text("’" + s.suffix(2)) } } } }
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let b = v.as(Int64.self) { Text(b.fileSizeText) } } } }
+            .frame(height: 170)
+            HStack(spacing: Space.l) { key("Photos", Theme.keep); key("Videos", Theme.video) }
+        }
+    }
+
+    /// At most eight labels, so they never run into each other.
+    private var labels: [String] {
+        let step = max(1, Int((Double(years.count) / 8).rounded(.up)))
+        return years.enumerated().filter { (years.count - 1 - $0.offset) % step == 0 }.map { name($0.element) }
+    }
+    private func key(_ t: String, _ c: Color) -> some View {
+        HStack(spacing: 6) { Circle().fill(c).frame(width: 8, height: 8); Text(t) }.font(.footnote).foregroundStyle(Theme.secondaryInk)
+    }
+}
+
+struct ListRow: View {
     let symbol: String
     let title: String
     let detail: String
-    var trailing: String?
+    var trailing = ""
+    var color = Theme.keep
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(Theme.keep).frame(width: 30)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: Space.m) {
+            IconTile(symbol: symbol, color: color)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.body.weight(.semibold)).foregroundStyle(Theme.ink)
                 Text(detail).font(.footnote).foregroundStyle(Theme.secondaryInk)
             }
             .multilineTextAlignment(.leading)
-            Spacer(minLength: 8)
-            if let trailing { Text(trailing).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk) }
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryInk)
+            Spacer(minLength: Space.s)
+            if !trailing.isEmpty { Text(trailing).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk) }
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.secondaryInk.opacity(0.7))
         }
-        .padding(16)
-        .background(Theme.surface, in: .rect(cornerRadius: Theme.corner))
+        .padding(.horizontal, Space.l).padding(.vertical, Space.m)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }

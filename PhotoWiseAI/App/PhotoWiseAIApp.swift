@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         #endif
         model = AppModel(environment: .live(), settings: AppSettings())
         super.init()
+        model.settings.apply()
     }
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {

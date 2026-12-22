@@ -24,6 +24,17 @@ struct PermissionsView: View {
                     }
                 default: AccessNeeded()
                 }
+                if model.access.canRead, model.stats.totalAssets > 0 {
+                    Card {
+                        Text("What PhotoWise can see").font(.headline)
+                        LabeledContent("Photos", value: model.stats.images.formatted())
+                        LabeledContent("Videos", value: model.stats.videos.formatted())
+                        LabeledContent("Originals on this iPhone", value: model.stats.localOriginals.formatted())
+                        LabeledContent("Originals in iCloud only", value: model.stats.cloudOriginals.formatted())
+                        if model.stats.unknownLocation > 0 { LabeledContent("Location not known", value: model.stats.unknownLocation.formatted()) }
+                        Text("An original in iCloud is not missing. Photos downloads it when you open it.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+                    }
+                }
                 if model.access.canRead {
                     Button("Change access in iOS Settings") { openURL(URL(string: UIApplication.openSettingsURLString)!) }.buttonStyle(QuietButtonStyle())
                 }

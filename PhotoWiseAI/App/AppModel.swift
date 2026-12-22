@@ -16,7 +16,10 @@ final class AppModel {
     /// False until saved results have been read, so no screen claims there are none.
     private(set) var hasLoaded = false
     private(set) var stats = LibraryStats()
-    private(set) var years: [(year: Int, count: Int, bytes: Int64)] = []
+    private(set) var years: [YearTotal] = []
+    private(set) var groupTotals: [GroupTotal] = []
+    private(set) var screenRecordings: (count: Int, bytes: Int64) = (0, 0)
+    private(set) var blurryBytes: Int64 = 0
     private(set) var categories: [PhotoCategory: (count: Int, bytes: Int64)] = [:]
     private(set) var lastSession: ScanSession?
 
@@ -48,6 +51,10 @@ final class AppModel {
     }
 
     var canRunDeviceCheck: Bool { access.canRead && scanTask == nil }
+    /// Adds up groups that wait for a decision. Pass one kind where photos and videos are shown apart.
+    func waiting(_ types: [GroupType], _ kind: MediaKind? = nil) -> (groups: Int, items: Int, extra: Int64) {
+        groupTotals.filter { types.contains($0.type) && (kind == nil || $0.kind == kind) }.reduce((0, 0, 0)) { ($0.0 + $1.groups, $0.1 + $1.items, $0.2 + $1.extraBytes) }
+    }
     var hasScanned: Bool { stats.analyzed + stats.skipped > 0 }
     var selectedBytes: Int64 { selectedAssets.reduce(0) { $0 + $1.fileSize } }
 
@@ -109,6 +116,9 @@ final class AppModel {
             years = try await index.countsByYear()
             categories = try await index.categoryTotals()
             lastSession = try await index.latestSession()
+            groupTotals = try await index.groupTotals()
+            screenRecordings = try await index.totals(.screenRecordings)
+            blurryBytes = try await index.totals(.blurry).bytes
             // The index drops the mark of a photo that has changed, so it has the last word.
             selection = Set(try await index.decisions(.selectedForDeletion).map(\.assetIdentifier))
             selectedAssets = try await index.assets(selection.sorted())
@@ -247,6 +257,9 @@ final class AppModel {
     // MARK: Selection
 
     func isSelected(_ id: String) -> Bool { selection.contains(id) }
+
+    /// For the count on the selection bar.
+    var hasSelection: Bool { !selection.isEmpty }
 
     func toggle(_ id: String) async { await setSelected(!selection.contains(id), [id]) }
 

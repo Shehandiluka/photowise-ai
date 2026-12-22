@@ -227,11 +227,45 @@ final class GroupingTests: XCTestCase {
         }
     }
 
-    func testVideosMatchOnlyWithEqualDuration() {
-        let i = Synthetic.scene(40)
-        func video(_ id: String, _ d: Double) -> GroupingRow { makeRow(makeAsset(id, kind: .video, width: 1920, height: 1080, traits: saved, duration: d), image: i) }
-        XCTAssertEqual(groups([video("a", 30), video("b", 30.2)]).count, 1)
-        XCTAssertTrue(groups([video("a", 30), video("b", 44)]).isEmpty)
+    private func video(_ id: String, _ d: Double, frames: [UInt64]?, size: Int64 = 1, saved isSaved: Bool = true) -> GroupingRow {
+        var r = makeRow(makeAsset(id, kind: .video, width: 1920, height: 1080, size: size, traits: isSaved ? saved : [.deletable], duration: d), image: Synthetic.scene(40))
+        r.video = frames.map { VideoSignature(frames: $0) }
+        return r
+    }
+    private func frames(_ seeds: [UInt64]) -> [UInt64] { seeds.map { PerceptualHash.dct(Synthetic.scene($0)) } }
+
+    func testVideosNeedMatchingFramesThroughout() {
+        let clip = frames([1, 2, 3, 4, 5])
+        XCTAssertEqual(groups([video("a", 30, frames: clip, size: 9), video("b", 30.1, frames: clip)]).map(\.level), [.veryHigh])
+        XCTAssertTrue(groups([video("a", 30, frames: clip), video("b", 44, frames: clip)]).filter { $0.type == .near }.isEmpty, "different lengths")
+        // Same opening shot, then something else. One frame alone would have called these duplicates.
+        XCTAssertTrue(groups([video("a", 30, frames: clip), video("b", 30, frames: frames([1, 2, 13, 14, 15]))]).isEmpty)
+    }
+
+    func testVideosWithoutFramesAreOnlyAPossibleMatch() {
+        let g = groups([video("a", 30, frames: nil, size: 777), video("b", 30, frames: nil, size: 777)])
+        XCTAssertEqual(g.map(\.level), [.possible])
+        XCTAssertTrue(groups([video("a", 30, frames: nil, size: 777), video("b", 30, frames: nil, size: 778)]).isEmpty)
+    }
+
+    func testPlainFramesAreNotEvidence() {
+        let s = VideoSignature(images: [Synthetic.scene(1), LumaImage(width: 8, height: 8, pixels: [UInt8](repeating: 0, count: 64)), nil, Synthetic.scene(2), nil])
+        XCTAssertEqual(s.usableCount, 2)
+        XCTAssertFalse(s.matches(s), "two frames are too few")
+        XCTAssertEqual(VideoSignature(data: s.data), s)
+    }
+
+    func testTinyPreviewsDoNotMakeDuplicates() {
+        func row(_ id: String, _ size: Int64, edge: Int?) -> GroupingRow {
+            var r = makeRow(makeAsset(id, size: size, traits: saved), image: Synthetic.scene(41))
+            r.analysis.previewEdge = edge
+            return r
+        }
+        XCTAssertEqual(groups([row("a", 5, edge: 512), row("b", 6, edge: 512)]).count, 1)
+        XCTAssertTrue(groups([row("a", 5, edge: 120), row("b", 6, edge: 120)]).isEmpty)
+        let sameFacts = groups([row("a", 5, edge: 120), row("b", 5, edge: 120)])
+        XCTAssertEqual(sameFacts.map(\.level), [.possible])
+        XCTAssertTrue(sameFacts[0].reasons.contains { $0.contains("could not be compared byte for byte") })
     }
 
     func testFavoriteBeatsEveryMeasurement() {

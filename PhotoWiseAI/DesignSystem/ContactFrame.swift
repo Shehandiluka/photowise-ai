@@ -32,34 +32,97 @@ struct PencilShape: Shape {
     }
 }
 
-/// Fills its frame with an asset's picture.
-struct AssetThumbnail: View {
-    let id: String
-    var pixels: CGFloat = 360
-    @State private var image: UIImage?
-    @State private var failed = false
+/// Shows an asset's picture at the resolution its place on screen needs, and says so when it cannot.
+struct AssetPicture: View {
+    let asset: PhotoAssetRecord
+    var level = ImageLevel.grid
+    var fills = true
+    /// Review and full screen explain a missing original. Grid cells only show a small cloud.
+    var explains = false
+
+    @Environment(\.displayScale) private var scale
+    @State private var shown: (id: String, version: Double, image: UIImage)?
+    @State private var isFinal = false
+    @State private var problem: ImageProblem?
+    @State private var progress: Double?
+    /// Raised by the user's own tap, which also allows this one download.
+    @State private var attempt = 0
 
     var body: some View {
-        Rectangle()
-            .fill(Theme.sunken)
-            .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFill()
-                } else if failed {
-                    Image(systemName: "icloud.slash").foregroundStyle(Theme.secondaryInk)
-                }
+        GeometryReader { g in
+            let request = ImageRequest(asset: asset, level: level, viewWidth: g.size.width, viewHeight: g.size.height, scale: scale, fills: fills)
+            ZStack {
+                Rectangle().fill(fills ? Theme.sunken : .clear)
+                if let shown, shown.id == asset.id, shown.version == request.version {
+                    Image(uiImage: shown.image).resizable().interpolation(.high)
+                        .aspectRatio(contentMode: fills ? .fill : .fit)
+                        .frame(width: g.size.width, height: g.size.height)
+                } else if problem == nil, !fills { ProgressView() }
+                if !isFinal { state }
             }
+            .frame(width: g.size.width, height: g.size.height)
             .clipped()
-            .contentShape(.rect)
-            .task(id: id) {
-                for await update in AssetImages.shared.images(for: id, pixels: pixels, fill: true, allowNetwork: false) {
-                    switch update {
-                    case .image(let i, _): image = i
-                    case .unavailable: failed = image == nil
-                    case .downloading: break
-                    }
-                }
+            .task(id: Load(request: request, attempt: attempt)) { await load(request) }
+        }
+        .contentShape(.rect)
+    }
+
+    private struct Load: Hashable { let request: ImageRequest, attempt: Int }
+
+    private func load(_ request: ImageRequest) async {
+        guard request.target.width > 1 else { return }
+        if shown?.id != request.assetID || shown?.version != request.version { shown = nil }
+        isFinal = false
+        problem = nil
+        progress = nil
+        let allowNetwork = attempt > 0 || NetworkPolicy.shared.allowsAutomaticDownloads
+        for await event in AssetImages.shared.pipeline.events(for: request, allowNetwork: allowNetwork) {
+            guard !Task.isCancelled else { return }
+            switch event {
+            case .preview(let i): shown = (request.assetID, request.version, i)
+            case .progress(let p): progress = p < 1 ? p : nil
+            case .final(let i): shown = (request.assetID, request.version, i); isFinal = true; progress = nil
+            case .problem(let p): problem = p; progress = nil
             }
+        }
+    }
+
+    @ViewBuilder
+    private var state: some View {
+        if explains {
+            VStack(spacing: Space.s) {
+                if let progress {
+                    ProgressView(value: progress).frame(width: 120).tint(.white)
+                    Text("Loading from iCloud, \(progress.formatted(.percent.precision(.fractionLength(0))))")
+                } else if let problem {
+                    Text(text(problem)).multilineTextAlignment(.center)
+                    if problem != .missing {
+                        Button(problem == .needsDownload ? "Load from iCloud" : "Try again") { attempt += 1 }
+                            .font(.subheadline.weight(.semibold)).buttonStyle(.borderedProminent).tint(Theme.keep)
+                    }
+                } else if shown != nil { Text("Preview, sharpening") }
+            }
+            .font(.footnote).foregroundStyle(.white)
+            .padding(problem == nil && progress == nil && shown == nil ? 0 : Space.m)
+            .background(.black.opacity(problem == nil && progress == nil && shown == nil ? 0 : 0.6), in: .rect(cornerRadius: Radius.control))
+            .padding(Space.s)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: problem == nil ? .top : .center)
+        } else if progress != nil || problem != nil {
+            Image(systemName: progress != nil ? "icloud.and.arrow.down" : problem == .needsDownload || problem == .offline ? "icloud" : "exclamationmark.triangle")
+                .font(.caption2.weight(.bold)).foregroundStyle(.white).padding(5)
+                .background(.black.opacity(0.5), in: .circle).padding(4)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+    }
+
+    private func text(_ p: ImageProblem) -> String {
+        let small = shown == nil ? "" : "This is only a small preview. "
+        switch p {
+        case .needsDownload: return small + "The sharp version is in iCloud."
+        case .offline: return small + "You’re offline, and the sharp version is in iCloud."
+        case .missing: return "This item is no longer in your library."
+        case .failed: return small + "Photos couldn’t load the sharp version."
+        }
     }
 }
 
@@ -67,32 +130,41 @@ struct AssetThumbnail: View {
 struct ContactFrame: View {
     let asset: PhotoAssetRecord
     var mark: PencilMark = .none
-    var pixels: CGFloat = 360
+    var level = ImageLevel.grid
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        AssetThumbnail(id: asset.id, pixels: pixels)
+        AssetPicture(asset: asset, level: level)
             .overlay { if mark == .reject { Color.black.opacity(0.35) } }
-            .overlay {
-                if mark != .none {
-                    PencilShape(mark: mark)
-                        .stroke(mark == .keep ? Color(red: 0.30, green: 0.85, blue: 0.68) : Color(red: 1, green: 0.33, blue: 0.27), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                        .padding(mark == .keep ? 9 : 16)
-                        .shadow(color: .black.opacity(0.35), radius: 1.5)
-                        .transition(reduceMotion ? .opacity : .scale(scale: 1.25).combined(with: .opacity))
-                }
-            }
-            .overlay(alignment: .bottomLeading) {
-                HStack(spacing: 4) {
-                    if asset.isFavorite { Image(systemName: "heart.fill") }
-                    if asset.isCloudOnly == true { Image(systemName: "icloud") }
-                    if asset.kind == .video { Text(asset.durationText).monospacedDigit() }
-                }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.7), radius: 2)
-                .padding(6)
-            }
-            .clipShape(.rect(cornerRadius: Theme.frameCorner))
+            .overlay { PencilOverlay(mark: mark) }
+            .overlay(alignment: .bottomLeading) { AssetBadges(asset: asset).padding(6) }
+            .clipShape(.rect(cornerRadius: Radius.photo))
+    }
+}
+
+struct PencilOverlay: View {
+    let mark: PencilMark
+    var width: CGFloat = 5
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        if mark != .none {
+            PencilShape(mark: mark)
+                .stroke(mark == .keep ? Color(red: 0.30, green: 0.85, blue: 0.68) : Color(red: 1, green: 0.33, blue: 0.27), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                .padding(mark == .keep ? 9 : 16)
+                .shadow(color: .black.opacity(0.35), radius: 1.5)
+                .allowsHitTesting(false)
+                .transition(reduceMotion ? .opacity : .scale(scale: 1.25).combined(with: .opacity))
+        }
+    }
+}
+
+struct AssetBadges: View {
+    let asset: PhotoAssetRecord
+    var body: some View {
+        HStack(spacing: 4) {
+            if asset.isFavorite { Image(systemName: "heart.fill") }
+            if asset.kind == .video { Image(systemName: "play.fill"); Text(asset.durationText).monospacedDigit() }
+        }
+        .font(.caption2.weight(.semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.8), radius: 2)
     }
 }

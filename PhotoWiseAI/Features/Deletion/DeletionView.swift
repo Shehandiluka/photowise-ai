@@ -1,30 +1,33 @@
 import PhotoWiseCore
 import SwiftUI
 
-/// Always visible while something is marked, so a selection can never be forgotten or a surprise.
+/// One slim line above the tab bar while something is marked. It sits below the content, never on top of it.
 struct SelectionBar: View {
     @Environment(AppModel.self) private var model
     @Environment(AppCoordinator.self) private var coordinator
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("\(model.selection.count.formatted()) marked").font(.subheadline.weight(.semibold))
-                Text(model.selectedBytes.fileSizeText).font(.caption).foregroundStyle(Theme.secondaryInk)
+        HStack(spacing: Space.s) {
+            Button { Task { await model.clearSelection() } } label: {
+                Image(systemName: "xmark").font(.footnote.weight(.bold)).foregroundStyle(Theme.secondaryInk).frame(width: 44, height: 44)
             }
-            .accessibilityElement(children: .combine)
-            Spacer()
-            Button("Clear") { Task { await model.clearSelection() } }.font(.subheadline).foregroundStyle(Theme.ink).frame(minHeight: 44)
-            Button("Review & delete") { coordinator.isDeleting = true }
-                .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.onAccent)
-                .padding(.horizontal, 16).frame(minHeight: 44)
-                .background(Theme.reject, in: .capsule)
-                .accessibilityIdentifier("reviewAndDelete")
+            .accessibilityLabel("Clear selection")
+            Text("\(model.selection.count.formatted()) marked, \(model.selectedAssets.allSatisfy(\.isFileSizeExact) ? "" : "about ")\(model.selectedBytes.fileSizeText)")
+                .font(.subheadline.monospacedDigit()).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
+            Spacer(minLength: Space.s)
+            Button { coordinator.isDeleting = true } label: {
+                Text("Review & delete").font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(Theme.onAccent)
+                    .padding(.horizontal, 14).frame(height: 34).background(Theme.reject, in: .capsule)
+                    .frame(minHeight: 44).contentShape(.rect)
+            }
+            .accessibilityIdentifier("reviewAndDelete")
         }
         .foregroundStyle(Theme.ink)
-        .padding(.horizontal, 16).padding(.vertical, 8)
-        .background(.bar)
-        .overlay(alignment: .top) { Divider() }
+        .padding(.leading, Space.xs).padding(.trailing, Space.m)
+        .frame(height: 46)
+        .background(Theme.surface)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.hairline).frame(height: 0.5) }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 }
@@ -89,7 +92,7 @@ struct DeletionView: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
                     ForEach(plan.assets) { a in
                         Button { Task { await model.toggle(a.id); await check() } } label: {
-                            ContactFrame(asset: a, mark: .reject, pixels: 200).aspectRatio(1, contentMode: .fit)
+                            ContactFrame(asset: a, mark: .reject).aspectRatio(1, contentMode: .fit)
                         }
                         .accessibilityLabel(a.accessibilityText).accessibilityHint("Double tap to keep this one")
                     }

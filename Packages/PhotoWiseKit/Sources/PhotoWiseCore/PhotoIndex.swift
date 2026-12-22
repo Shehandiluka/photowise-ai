@@ -24,6 +24,16 @@ public struct LibraryStats: Sendable, Equatable {
 
     public init() {}
     public var totalBytes: Int64 { imageBytes + videoBytes }
+    /// Screenshots are photos too. This is the part to show next to them, so that the slices add up to the total.
+    public var otherPhotos: Int { images - screenshots }
+    public var otherPhotoBytes: Int64 { imageBytes - screenshotBytes }
+
+    /// Originals found on this iPhone, in iCloud only, and not checked, as of each item's last check.
+    public var localOriginals = 0
+    public var localBytes: Int64 = 0
+    public var cloudOriginals = 0
+    public var cloudBytes: Int64 = 0
+    public var unknownLocation: Int { totalAssets - localOriginals - cloudOriginals }
 }
 
 public struct DeletionLogEntry: Sendable, Hashable, Identifiable {
@@ -34,8 +44,48 @@ public struct DeletionLogEntry: Sendable, Hashable, Identifiable {
     public var bytes: Int64
 }
 
+public struct YearTotal: Sendable, Hashable, Identifiable {
+    public var year: Int
+    public var count: Int
+    public var bytes: Int64
+    public var videoBytes: Int64
+    public var id: Int { year }
+    public var photoBytes: Int64 { bytes - videoBytes }
+}
+
+public struct GroupTotal: Sendable, Hashable {
+    public var type: GroupType
+    public var kind: MediaKind
+    public var groups: Int
+    /// Distinct assets.
+    public var items: Int
+    public var extraBytes: Int64
+}
+
+public enum GroupOrder: String, Sendable, CaseIterable, Identifiable {
+    case savings, newest, oldest, confidence
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .savings: return "Largest first"
+        case .newest: return "Newest first"
+        case .oldest: return "Oldest first"
+        case .confidence: return "Most certain first"
+        }
+    }
+    private static let date = "(SELECT MIN(a.created) FROM group_members m JOIN assets a ON a.id=m.asset_id WHERE m.group_id=g.id)"
+    var sql: String {
+        switch self {
+        case .savings: return "g.savings DESC"
+        case .newest: return "\(Self.date) DESC"
+        case .oldest: return "\(Self.date) ASC"
+        case .confidence: return "g.level DESC,g.savings DESC"
+        }
+    }
+}
+
 public enum AssetFilter: Sendable, Hashable {
-    case all, screenshots, blurry, videosBySize, screenRecordings, category(PhotoCategory), skipped, favorites
+    case all, screenshots, blurry, videosBySize, screenRecordings, category(PhotoCategory), skipped, favorites, library(LibraryQuery)
 }
 
 public struct IndexedPhoto: Sendable, Identifiable, Hashable {
@@ -48,7 +98,7 @@ public struct IndexedPhoto: Sendable, Identifiable, Hashable {
 /// The persistent index. Everything the app knows about the library lives here; photos themselves never do.
 public actor PhotoIndex {
     private let db: SQLiteConnection
-    static let schemaVersion = 1
+    static let schemaVersion = 2
 
     public init(path: String) throws {
         db = try SQLiteConnection(path: path)
@@ -61,7 +111,24 @@ public actor PhotoIndex {
         try db.query("PRAGMA journal_mode=WAL") { _ in }
         try db.execute("PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;")
         let version = try db.query("PRAGMA user_version") { $0.int(0) }.first ?? 0
-        guard version < 1 else { return }
+        if version < 1 { try createV1(db) }
+        if version < 2 { try upgradeToV2(db) }
+    }
+
+    /// Adds columns and one table. Nothing that exists is changed or removed.
+    private static func upgradeToV2(_ db: SQLiteConnection) throws {
+        try db.transaction {
+            try db.execute("""
+            ALTER TABLE analysis ADD COLUMN preview_edge INTEGER;
+            ALTER TABLE groups ADD COLUMN level INTEGER NOT NULL DEFAULT 2;
+            ALTER TABLE groups ADD COLUMN kind INTEGER NOT NULL DEFAULT 1;
+            CREATE TABLE video_signatures(asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE, frames BLOB NOT NULL) WITHOUT ROWID;
+            PRAGMA user_version=2;
+            """)
+        }
+    }
+
+    static func createV1(_ db: SQLiteConnection) throws {
         try db.transaction {
             try db.execute("""
             CREATE TABLE assets(
@@ -148,6 +215,7 @@ public actor PhotoIndex {
         try db.transaction {
             for a in assets {
                 try db.run("DELETE FROM analysis WHERE asset_id=?", [.text(a.id)])
+                try db.run("DELETE FROM video_signatures WHERE asset_id=?", [.text(a.id)])
                 // A mark was made on the old picture, so it does not carry over to the new one.
                 try db.run("DELETE FROM decisions WHERE asset_id=?", [.text(a.id)])
                 try db.run("""
@@ -199,9 +267,11 @@ public actor PhotoIndex {
 
     public func assets(_ ids: [String]) throws -> [PhotoAssetRecord] { try ids.compactMap { try asset($0) } }
 
-    /// Puts skipped assets back in the queue, plus any analysed by an older algorithm version.
-    public func requeueSkippedAndStale() throws {
-        try db.run("UPDATE assets SET status=0,skip_reason=NULL WHERE status=2 OR id IN (SELECT asset_id FROM analysis WHERE version<>?)", [SQLValue(ImageAnalysisRecord.currentVersion)])
+    public func requeueSkipped() throws { try db.run("UPDATE assets SET status=0,skip_reason=NULL WHERE status=2") }
+
+    /// Assets analysed by an older version of the algorithms. Marks, reviews and corrections are kept.
+    public func requeueStale() throws {
+        try db.run("UPDATE assets SET status=0,skip_reason=NULL WHERE status=1 AND id IN (SELECT asset_id FROM analysis WHERE version<>?)", [SQLValue(ImageAnalysisRecord.currentVersion)])
     }
 
     /// Items analysed while Vision was unavailable, for example in the background, get another turn.
@@ -230,12 +300,12 @@ public actor PhotoIndex {
                     guard try db.run("UPDATE assets SET status=1,skip_reason=NULL,analyzed_at=?,cloud_only=? WHERE id=?", [SQLValue(date), SQLValue(cloudOnly), .text(id)]) > 0 else { continue }
                     let q = try r.quality.map { String(decoding: try encoder.encode($0), as: UTF8.self) }
                     try db.run("""
-                    INSERT OR REPLACE INTO analysis(asset_id,phash,dhash,reliable,feature,quality,overall,blurry,face_quality,category,content_hash,version)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT content_hash FROM analysis WHERE asset_id=?),?)
+                    INSERT OR REPLACE INTO analysis(asset_id,phash,dhash,reliable,feature,quality,overall,blurry,face_quality,category,content_hash,version,preview_edge)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,(SELECT content_hash FROM analysis WHERE asset_id=?),?,?)
                     """, [
                         .text(id), SQLValue(r.perceptualHash), SQLValue(r.differenceHash), SQLValue(r.hashIsReliable), SQLValue(r.featurePrint?.data),
                         SQLValue(q), SQLValue(r.quality?.overall), SQLValue(r.quality?.has(.blurry) ?? false), SQLValue(r.faceQuality),
-                        SQLValue(r.category?.rawValue), .text(id), SQLValue(r.analysisVersion),
+                        SQLValue(r.category?.rawValue), .text(id), SQLValue(r.analysisVersion), SQLValue(r.previewEdge),
                     ])
                 }
             }
@@ -256,19 +326,38 @@ public actor PhotoIndex {
         try db.run("UPDATE analysis SET content_hash=? WHERE asset_id=?", [.text(hash), .text(id)])
     }
 
+    /// Videos without a signature that have another of about the same length and shape. The rest need none.
+    public func videoSignatureCandidates() throws -> [PhotoAssetRecord] {
+        let videos = try db.query("SELECT \(Self.assetColumns) FROM assets a WHERE kind=2 AND status=1 AND duration>0 ORDER BY duration,id", [], Self.asset)
+        let done = Set(try db.query("SELECT asset_id FROM video_signatures") { $0.string(0) ?? "" })
+        var wanted = Set<String>()
+        for (i, a) in videos.enumerated() {
+            for b in videos[(i + 1)...] {
+                guard b.duration - a.duration <= GroupingEngine.durationTolerance(a.duration) else { break }
+                if a.aspectRatio > 0, b.aspectRatio > 0, max(a.aspectRatio, b.aspectRatio) / min(a.aspectRatio, b.aspectRatio) <= 1.03 { wanted.insert(a.id); wanted.insert(b.id) }
+            }
+        }
+        return videos.filter { wanted.contains($0.id) && !done.contains($0.id) }
+    }
+
+    public func saveVideoSignature(_ s: VideoSignature, for id: String) throws {
+        // The asset may have been removed while its frames were read.
+        try db.run("INSERT OR REPLACE INTO video_signatures(asset_id,frames) SELECT id,? FROM assets WHERE id=?", [SQLValue(s.data), .text(id)])
+    }
+
     // MARK: Groups
 
     public func groupingRows() throws -> [GroupingRow] {
         let n = Self.assetColumnCount
-        return try db.query("SELECT \(Self.assetColumns),n.phash,n.dhash,n.reliable,n.feature,n.quality,n.face_quality,n.content_hash FROM assets a JOIN analysis n ON n.asset_id=a.id WHERE a.status=1") { r in
+        return try db.query("SELECT \(Self.assetColumns),n.phash,n.dhash,n.reliable,n.feature,n.quality,n.face_quality,n.content_hash,n.preview_edge,v.frames FROM assets a JOIN analysis n ON n.asset_id=a.id LEFT JOIN video_signatures v ON v.asset_id=a.id WHERE a.status=1") { r in
             let asset = Self.asset(r)
             return GroupingRow(
                 asset: asset,
                 analysis: ImageAnalysisRecord(
                     assetIdentifier: asset.id, perceptualHash: r.hash(n), differenceHash: r.hash(n + 1), hashIsReliable: r.bool(n + 2),
-                    featurePrint: r.data(n + 3).flatMap(FeatureVector.init(data:)), quality: Self.quality(r.string(n + 4)), faceQuality: r.optionalDouble(n + 5)
+                    featurePrint: r.data(n + 3).flatMap(FeatureVector.init(data:)), quality: Self.quality(r.string(n + 4)), faceQuality: r.optionalDouble(n + 5), previewEdge: r.optionalInt(n + 7)
                 ),
-                contentHash: r.string(n + 6)
+                contentHash: r.string(n + 6), video: r.data(n + 8).flatMap(VideoSignature.init(data:))
             )
         }
     }
@@ -280,8 +369,8 @@ public actor PhotoIndex {
             for g in groups {
                 var savings: Int64 = 0
                 for a in try assets(g.assetIdentifiers) where a.id != g.recommendedKeepIdentifier && policy.protections(for: a, now: now).isEmpty { savings += a.fileSize }
-                try db.run("INSERT INTO groups(id,type,confidence,keep_id,reasons,savings) VALUES(?,?,?,?,?,?)",
-                           [.text(g.id), .text(g.type.rawValue), .real(g.confidence), SQLValue(g.recommendedKeepIdentifier), .text(g.reasons.joined(separator: "\n")), .int(savings)])
+                try db.run("INSERT INTO groups(id,type,confidence,keep_id,reasons,savings,level,kind) VALUES(?,?,?,?,?,?,?,?)",
+                           [.text(g.id), .text(g.type.rawValue), .real(g.confidence), SQLValue(g.recommendedKeepIdentifier), .text(g.reasons.joined(separator: "\n")), .int(savings), SQLValue(g.level.rawValue), SQLValue(g.kind.rawValue)])
                 for (i, m) in g.members.enumerated() {
                     try db.run("INSERT INTO group_members(group_id,asset_id,position,similarity) VALUES(?,?,?,?)", [.text(g.id), .text(m.assetIdentifier), SQLValue(i), .real(m.similarity)])
                 }
@@ -291,19 +380,20 @@ public actor PhotoIndex {
     }
 
     /// Groups still waiting for a decision, biggest potential saving first.
-    public func reviewGroups(_ type: GroupType, includeReviewed: Bool = false, limit: Int = 200, offset: Int = 0) throws -> [ReviewGroup] {
+    public func reviewGroups(_ type: GroupType, kind: MediaKind? = nil, includeReviewed: Bool = false, order: GroupOrder = .savings, limit: Int = 200, offset: Int = 0) throws -> [ReviewGroup] {
         let rows = try db.query("""
-        SELECT id,confidence,keep_id,reasons FROM groups WHERE type=? AND (? OR id NOT IN (SELECT group_id FROM reviewed_groups)) ORDER BY savings DESC,id LIMIT ? OFFSET ?
-        """, [.text(type.rawValue), SQLValue(includeReviewed), SQLValue(limit), SQLValue(offset)]) {
-            ($0.string(0) ?? "", $0.double(1), $0.string(2), ($0.string(3) ?? "").split(separator: "\n").map(String.init))
+        SELECT g.id,g.confidence,g.keep_id,g.reasons,g.level,g.kind FROM groups g
+        WHERE g.type=? AND (? IS NULL OR g.kind=?) AND (? OR g.id NOT IN (SELECT group_id FROM reviewed_groups)) ORDER BY \(order.sql),g.id LIMIT ? OFFSET ?
+        """, [.text(type.rawValue), SQLValue(kind?.rawValue), SQLValue(kind?.rawValue), SQLValue(includeReviewed), SQLValue(limit), SQLValue(offset)]) {
+            ($0.string(0) ?? "", $0.double(1), $0.string(2), ($0.string(3) ?? "").split(separator: "\n").map(String.init), MatchConfidence(rawValue: $0.int(4)) ?? .possible, MediaKind(rawValue: $0.int(5)) ?? .image)
         }
         let n = Self.assetColumnCount
-        return try rows.map { id, confidence, keep, reasons in
+        return try rows.map { id, confidence, keep, reasons, level, kind in
             let items = try db.query("SELECT \(Self.assetColumns),n.quality,m.similarity FROM group_members m JOIN assets a ON a.id=m.asset_id LEFT JOIN analysis n ON n.asset_id=a.id WHERE m.group_id=? ORDER BY m.position", [.text(id)]) {
                 ReviewItem(asset: Self.asset($0), quality: Self.quality($0.string(n)), similarity: $0.double(n + 1))
             }
             var group = DuplicateGroup(type: type, members: items.map { GroupMember(assetIdentifier: $0.id, similarity: $0.similarity) },
-                                       confidence: confidence, recommendedKeepIdentifier: keep, reasons: reasons)
+                                       confidence: confidence, level: level, kind: kind, recommendedKeepIdentifier: keep, reasons: reasons)
             group.id = id
             return ReviewGroup(group: group, items: items)
         }
@@ -333,6 +423,17 @@ public actor PhotoIndex {
             try db.query("SELECT m.group_id FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.asset_id=? AND g.type IN ('exact','near')", [.text(id)]) { groupIDs.insert($0.string(0) ?? "") }
         }
         return try groupIDs.sorted().map { try db.query("SELECT asset_id FROM group_members WHERE group_id=?", [.text($0)]) { $0.string(0) ?? "" } }
+    }
+
+    /// What waits for review, per type and media kind. An asset can be in several groups, so these never add up to a library total.
+    public func groupTotals() throws -> [GroupTotal] {
+        try db.query("""
+        SELECT g.type,g.kind,COUNT(DISTINCT g.id),COUNT(DISTINCT m.asset_id),
+          (SELECT COALESCE(SUM(savings),0) FROM groups x WHERE x.type=g.type AND x.kind=g.kind AND x.id NOT IN (SELECT group_id FROM reviewed_groups))
+        FROM groups g JOIN group_members m ON m.group_id=g.id WHERE g.id NOT IN (SELECT group_id FROM reviewed_groups) GROUP BY g.type,g.kind
+        """) { r in
+            r.string(0).flatMap(GroupType.init(rawValue:)).map { GroupTotal(type: $0, kind: MediaKind(rawValue: r.int(1)) ?? .image, groups: r.int(2), items: r.int(3), extraBytes: Int64(r.int(4))) }
+        }.compactMap { $0 }
     }
 
     // MARK: Decisions
@@ -370,6 +471,7 @@ public actor PhotoIndex {
         case .screenRecordings: return ("a.kind=2 AND (a.traits & 8)<>0", [], "a.size DESC")
         case .category(let c): return ("COALESCE(c.category,n.category)=?", [.text(c.rawValue)], "a.created DESC")
         case .skipped: return ("a.status=2", [], "a.created DESC")
+        case .library(let q): return q.sql
         case .favorites: return ("a.favorite=1", [], "a.created DESC")
         }
     }
@@ -398,9 +500,9 @@ public actor PhotoIndex {
     }
 
     /// Asset counts by capture year, for the dashboard's contact strip.
-    public func countsByYear() throws -> [(year: Int, count: Int, bytes: Int64)] {
-        try db.query("SELECT CAST(strftime('%Y',created,'unixepoch','localtime') AS INTEGER) y,COUNT(*),SUM(size) FROM assets WHERE created IS NOT NULL GROUP BY y ORDER BY y") {
-            ($0.int(0), $0.int(1), Int64($0.int(2)))
+    public func countsByYear() throws -> [YearTotal] {
+        try db.query("SELECT CAST(strftime('%Y',created,'unixepoch','localtime') AS INTEGER) y,COUNT(*),SUM(size),SUM(CASE WHEN kind=2 THEN size ELSE 0 END) FROM assets WHERE created IS NOT NULL GROUP BY y ORDER BY y") {
+            YearTotal(year: $0.int(0), count: $0.int(1), bytes: Int64($0.int(2)), videoBytes: Int64($0.int(3)))
         }
     }
 
@@ -416,6 +518,9 @@ public actor PhotoIndex {
             s.pending += r.int(6)
         }
         s.totalAssets = s.images + s.videos
+        try db.query("SELECT cloud_only,COUNT(*),SUM(size) FROM assets WHERE cloud_only IS NOT NULL GROUP BY cloud_only") {
+            if $0.bool(0) { s.cloudOriginals = $0.int(1); s.cloudBytes = Int64($0.int(2)) } else { s.localOriginals = $0.int(1); s.localBytes = Int64($0.int(2)) }
+        }
         (s.screenshots, s.screenshotBytes) = try totals(.screenshots)
         s.blurry = try totals(.blurry).count
         try db.query("SELECT type,COUNT(*) FROM groups WHERE id NOT IN (SELECT group_id FROM reviewed_groups) GROUP BY type") {
@@ -467,7 +572,7 @@ public actor PhotoIndex {
     /// Forgets everything PhotoWise has learned. Photos are not touched.
     public func eraseAll() throws {
         try db.transaction {
-            for t in ["group_members", "groups", "reviewed_groups", "decisions", "corrections", "analysis", "assets", "sessions", "deletions"] { try db.run("DELETE FROM \(t)") }
+            for t in ["group_members", "groups", "reviewed_groups", "decisions", "corrections", "video_signatures", "analysis", "assets", "sessions", "deletions"] { try db.run("DELETE FROM \(t)") }
         }
         try db.execute("VACUUM")
     }

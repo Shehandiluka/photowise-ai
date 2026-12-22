@@ -38,7 +38,7 @@ final class ResilienceTests: XCTestCase {
         XCTAssertTrue(app.buttons["Scan again"].waitForExistence(timeout: 30))
         app.buttons["Scan again"].tap()
         sleep(2)
-        app.staticTexts["Tap for details"].firstMatch.tap()
+        app.buttons["scanningCard"].firstMatch.tap()
         var before = 0
         XCTAssertTrue(wait(240, every: 5) { before = checkedCount() ?? 0; return before >= 150 }, "scan reached only \(before)")
         shot("50-before-kill")
@@ -46,7 +46,7 @@ final class ResilienceTests: XCTestCase {
         sleep(2)
         app.launch()
         // The scan carries on by itself.
-        let card = app.staticTexts["Tap for details"].firstMatch
+        let card = app.buttons["scanningCard"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 30), "the interrupted scan did not continue")
         card.tap()
         var after = 0
@@ -58,7 +58,7 @@ final class ResilienceTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(45)
         app.activate()
-        XCTAssertTrue(wait(420) { app.buttons["See results"].exists || !app.descendants(matching: .any)["scanChecked"].exists }, "scan did not finish")
+        XCTAssertTrue(wait(420) { app.buttons["See results"].exists }, "scan did not finish")
         shot("52-finished")
     }
 

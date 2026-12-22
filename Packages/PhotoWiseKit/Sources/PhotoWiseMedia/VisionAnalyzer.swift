@@ -83,7 +83,7 @@ public enum VisionAnalyzer {
         guard let luma = LumaImage(image) else { throw AnalysisFailure(.undecodable) }
         var record = ImageAnalysisRecord(
             assetIdentifier: asset.id, perceptualHash: PerceptualHash.dct(luma), differenceHash: PerceptualHash.difference(luma),
-            hashIsReliable: PerceptualHash.isInformative(luma)
+            hashIsReliable: PerceptualHash.isInformative(luma), previewEdge: max(image.width, image.height)
         )
         if hasWorkingFeaturePrints { record.featurePrint = try? featurePrint(image) }
         guard asset.kind == .image else { return record }

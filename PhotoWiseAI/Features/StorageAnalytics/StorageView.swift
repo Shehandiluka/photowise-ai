@@ -1,7 +1,7 @@
-import Charts
 import PhotoWiseCore
 import SwiftUI
 
+/// Five different figures that are easy to mix up, each with its own card and its own words.
 struct StorageView: View {
     @Environment(AppModel.self) private var model
     @State private var log: [DeletionLogEntry] = []
@@ -10,24 +10,20 @@ struct StorageView: View {
     @State private var total: Int64?
 
     var body: some View {
-        Group {
-            if model.stats.totalAssets == 0 {
-                EmptyState(symbol: "chart.bar.xaxis", title: "No numbers yet", message: "Storage details appear after the first scan.")
-            } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        breakdown
-                        if model.years.count > 1 { byYear }
-                        savings
-                        if !biggest.isEmpty { largest }
-                        device
-                        if !log.isEmpty { history }
-                    }
-                    .padding(16)
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                if !model.access.canRead { AccessNeeded() } else if !model.hasLoaded { Skeleton() } else if model.stats.totalAssets == 0 { ScanCard() } else {
+                    originals
+                    location
+                    device
+                    savings
+                    if model.years.count > 1 { YearCard(years: model.years) }
+                    if !biggest.isEmpty { largest }
+                    history
                 }
             }
+            .padding(Space.l)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenBackground()
         .foregroundStyle(Theme.ink)
         .navigationTitle("Storage")
@@ -41,56 +37,73 @@ struct StorageView: View {
         }
     }
 
-    private struct Slice: Identifiable { let id: String; let bytes: Int64; let count: Int; let color: Color }
-
-    private var breakdown: some View {
+    private var originals: some View {
         let s = model.stats
-        let slices = [
-            Slice(id: "Videos", bytes: s.videoBytes, count: s.videos, color: Theme.video),
-            Slice(id: "Photos", bytes: s.imageBytes - s.screenshotBytes, count: s.images - s.screenshots, color: Theme.keep),
-            Slice(id: "Screenshots", bytes: s.screenshotBytes, count: s.screenshots, color: Theme.caution),
-        ].filter { $0.count > 0 }
+        let parts: [(String, Int, Int64, Color)] = [
+            ("Videos", s.videos, s.videoBytes, Theme.video), ("Photos", s.otherPhotos, s.otherPhotoBytes, Theme.keep), ("Screenshots", s.screenshots, s.screenshotBytes, Theme.caution),
+        ]
         return Card {
-            Text(s.totalBytes.fileSizeText).font(.figure)
-            Text(s.exactSizeCount == s.totalAssets ? "Size of the originals in your library" : "Size of the originals. \(plural(s.totalAssets - s.exactSizeCount, "item is", "items are")) estimated")
-                .font(.subheadline).foregroundStyle(Theme.secondaryInk)
-            Chart(slices) { BarMark(x: .value("Size", $0.bytes)).foregroundStyle($0.color).cornerRadius(3) }
-                .chartXAxis(.hidden).chartXScale(domain: 0...max(1, s.totalBytes)).frame(height: 26)
-                .accessibilityHidden(true)
-            ForEach(slices) { x in
-                HStack {
-                    RoundedRectangle(cornerRadius: 2).fill(x.color).frame(width: 12, height: 12)
-                    Text(x.id)
-                    Text(x.count.formatted()).foregroundStyle(Theme.secondaryInk)
-                    Spacer()
-                    Text(x.bytes.fileSizeText).monospacedDigit()
-                }
-                .font(.subheadline)
-                .accessibilityElement(children: .combine)
-            }
-            Text("If Optimize iPhone Storage is on, many originals live in iCloud and take less room here.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+            Text("Your library").font(.headline)
+            Text(s.totalBytes.fileSizeText).font(.figure).lineLimit(1).minimumScaleFactor(0.6)
+            SplitBar(parts: parts.map { .init(id: $0.0, value: Double($0.2), color: $0.3) }, height: 16)
+            ForEach(parts.filter { $0.1 > 0 }, id: \.0) { p in line(p.0, p.1, p.2, p.3) }
+            Divider()
+            line("Total", s.totalAssets, s.totalBytes, .clear)
+            Text(s.exactSizeCount == s.totalAssets ? "The size of the originals, wherever they are. Not the space used on this iPhone. Screenshots are listed apart from other photos, so nothing is counted twice."
+                : "The size of the originals, wherever they are. Not the space used on this iPhone. \(plural(s.totalAssets - s.exactSizeCount, "size is", "sizes are")) estimated.")
+                .font(.footnote).foregroundStyle(Theme.secondaryInk)
         }
     }
 
-    private var byYear: some View {
-        Card {
-            Text("Size by year taken").font(.headline)
-            Chart(model.years, id: \.year) {
-                BarMark(x: .value("Year", "’" + String(String($0.year).suffix(2))), y: .value("Size", $0.bytes)).foregroundStyle(Theme.keep).cornerRadius(3)
+    private func line(_ name: String, _ count: Int, _ bytes: Int64, _ color: Color) -> some View {
+        HStack(spacing: Space.s) {
+            Circle().fill(color).frame(width: 9, height: 9)
+            Text(name)
+            Text(count.formatted()).foregroundStyle(Theme.secondaryInk)
+            Spacer()
+            Text(bytes.fileSizeText)
+        }
+        .font(.subheadline.monospacedDigit())
+        .accessibilityElement(children: .combine)
+    }
+
+    private var location: some View {
+        let s = model.stats, unknown = s.unknownLocation
+        return Card {
+            Text("Where the originals are").font(.headline)
+            SplitBar(parts: [.init(id: "l", value: Double(s.localOriginals), color: Theme.keep), .init(id: "c", value: Double(s.cloudOriginals), color: Theme.video), .init(id: "u", value: Double(unknown), color: Theme.hairline)])
+            line("On this iPhone", s.localOriginals, s.localBytes, Theme.keep)
+            line("In iCloud only", s.cloudOriginals, s.cloudBytes, Theme.video)
+            if unknown > 0 { HStack(spacing: Space.s) { Circle().fill(Theme.hairline).frame(width: 9, height: 9); Text("Not known"); Text(unknown.formatted()).foregroundStyle(Theme.secondaryInk); Spacer() }.font(.subheadline.monospacedDigit()) }
+            Text("As each item was last checked. iOS moves originals in and out by itself, and the small previews it keeps also take space, so this is a guide. Apps can’t see how full your iCloud is. For that, open Settings, your name, iCloud.")
+                .font(.footnote).foregroundStyle(Theme.secondaryInk)
+        }
+    }
+
+    @ViewBuilder
+    private var device: some View {
+        if let free, let total {
+            Card {
+                Text("This iPhone").font(.headline)
+                SplitBar(parts: [.init(id: "used", value: Double(max(0, total - free)), color: Theme.ink), .init(id: "free", value: Double(free), color: Theme.hairline)])
+                Text("\(free.fileSizeText) free of \(total.fileSizeText)").font(.subheadline.weight(.semibold))
+                Text("Measured by iOS for all apps together, including space it can clear when needed.").font(.footnote).foregroundStyle(Theme.secondaryInk)
             }
-            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let bytes = v.as(Int64.self) { Text(bytes.fileSizeText) } } } }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { AxisValueLabel() } }
-            .frame(height: 180)
         }
     }
 
     private var savings: some View {
         Card {
-            Text("Savings, step by step").font(.headline)
-            step("Possible", model.stats.potentialSavings, "Extra copies you could delete. An estimate.")
+            Text("Savings").font(.headline)
+            step("Could be freed", model.stats.potentialSavings, "Extra copies you could delete. An estimate")
+            Divider()
             step("Marked now", model.selectedBytes, plural(model.selection.count, "item"))
-            step("Deleted", model.stats.deletedBytes, "\(plural(model.stats.deletedCount, "item")), confirmed with your library")
-            Text("The space itself returns after Recently Deleted is emptied. Similar photos aren’t counted as savings.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+            Divider()
+            step("Deleted", model.stats.deletedBytes, "\(plural(model.stats.deletedCount, "item")), confirmed by Photos")
+            Text("Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+            if model.stats.potentialSavings > 0 {
+                NavigationLink(value: Route.review([.exact, .near], nil, .savings, startAt: nil)) { Text("Review duplicates") }.buttonStyle(QuietButtonStyle(color: Theme.keep))
+            }
         }
     }
 
@@ -107,17 +120,17 @@ struct StorageView: View {
     }
 
     private var largest: some View {
-        NavigationLink(value: Route.videos) {
+        NavigationLink(value: Route.videos(recordingsOnly: false)) {
             Card {
                 HStack {
                     Text("Largest videos").font(.headline)
                     Spacer()
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryInk)
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.secondaryInk)
                 }
-                HStack(spacing: 6) {
+                HStack(alignment: .top, spacing: Space.s) {
                     ForEach(biggest) { v in
                         VStack(spacing: 4) {
-                            ContactFrame(asset: v.asset, pixels: 300).aspectRatio(1, contentMode: .fit)
+                            ContactFrame(asset: v.asset).aspectRatio(0.9, contentMode: .fit)
                             Text(v.asset.sizeText).font(.caption.monospacedDigit())
                         }
                     }
@@ -127,21 +140,10 @@ struct StorageView: View {
         .buttonStyle(.plain)
     }
 
-    @ViewBuilder
-    private var device: some View {
-        if let free, let total {
-            Card {
-                Text("This iPhone").font(.headline)
-                ProgressView(value: Double(max(0, total - free)), total: Double(total)).tint(Theme.ink)
-                Text("\(free.fileSizeText) free of \(total.fileSizeText)").font(.subheadline)
-                Text("Measured by iOS, including space it can clear when needed.").font(.footnote).foregroundStyle(Theme.secondaryInk)
-            }
-        }
-    }
-
     private var history: some View {
         Card {
             Text("Deletion history").font(.headline)
+            if log.isEmpty { Text("Nothing deleted with PhotoWise yet.").font(.subheadline).foregroundStyle(Theme.secondaryInk) }
             ForEach(log) { e in
                 HStack {
                     VStack(alignment: .leading) {

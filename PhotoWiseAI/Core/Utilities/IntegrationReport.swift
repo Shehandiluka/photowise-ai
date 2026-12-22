@@ -40,7 +40,29 @@ struct IntegrationReportView: View {
         out["savedElsewhere"] = "\(all.filter { $0.asset.traits.contains(.savedFromElsewhere) }.count)"
         out["judgedSharpness"] = "\(all.filter { $0.quality?.sharpness != nil }.count)"
         out["similarModel"] = "\(VisionSupport.canFindSimilar)"
-        for type in GroupType.allCases { out[type.rawValue] = try await index.reviewGroups(type).map { "\($0.items.count)" }.joined(separator: ",") }
+        for type in GroupType.allCases { out[type.rawValue] = try await index.reviewGroups(type, kind: .image).map { "\($0.items.count)" }.joined(separator: ",") }
+        out["nearVideos"] = try await index.reviewGroups(.near, kind: .video).map { "\($0.items.count):\($0.group.level)" }.joined(separator: ",")
+        let s = try await index.stats()
+        out["local"] = "\(s.localOriginals)"
+        out["cloud"] = "\(s.cloudOriginals)"
+        out["slices"] = "\(s.otherPhotos + s.screenshots + s.videos == s.totalAssets && s.otherPhotoBytes + s.screenshotBytes + s.videoBytes == s.totalBytes)"
+        // What the screens would really get, at each level, on this display.
+        if let big = all.map(\.asset).filter({ $0.kind == .image }).max(by: { $0.pixelWidth * $0.pixelHeight < $1.pixelWidth * $1.pixelHeight }) {
+            out["biggest"] = "\(big.pixelWidth)x\(big.pixelHeight)"
+            for (level, w, h, fills) in [(ImageLevel.grid, 130.0, 130.0, true), (.review, 180, 240, false), (.full, 400, 700, false)] {
+                let request = ImageRequest(asset: big, level: level, viewWidth: w, viewHeight: h, scale: 3, fills: fills)
+                var last = "none", previews = 0
+                for await e in AssetImages.shared.pipeline.events(for: request, allowNetwork: false) {
+                    if case .preview = e { previews += 1 }
+                    if case .final(let i) = e { last = "\(Int(i.size.width * i.scale))x\(Int(i.size.height * i.scale))" }
+                    if case .problem(let p) = e { last = "problem-\(p)" }
+                }
+                out["pixels_\(level)"] = "\(last) wanted=\(request.target.width)x\(request.target.height) previews=\(previews)"
+            }
+        }
+        if let video = all.map(\.asset).first(where: { $0.kind == .video }), let frames = await AssetImages.shared.frames(for: video, edge: 360, allowNetwork: false) {
+            out["videoFrames"] = "\(frames.count) at \(Int(frames[0].size.width))x\(Int(frames[0].size.height)) of \(video.pixelWidth)x\(video.pixelHeight)"
+        }
         out["blurry"] = "\(try await index.stats().blurry)"
         out["categories"] = try await index.categoryTotals().map { "\($0.key.rawValue):\($0.value.count)" }.sorted().joined(separator: ",")
         do {

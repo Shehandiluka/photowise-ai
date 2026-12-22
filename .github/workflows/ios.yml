@@ -25,10 +25,11 @@ jobs:
         run: |
           set -o pipefail
           SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[67] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
-          echo "SIM=$SIM" >> $GITHUB_ENV; xcrun simctl list devices | grep "$SIM"
+          xcrun simctl list devices | grep "$SIM"
           xcodebuild build-for-testing -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
           grep -E "warning:" build.log | grep -v "Metadata extraction" | sort -u | head -30 || true
+          echo "SIM=$SIM" >> $GITHUB_ENV
       - name: Fill the simulator's photo library
         run: |
           xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b

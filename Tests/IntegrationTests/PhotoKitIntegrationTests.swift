@@ -27,7 +27,7 @@ final class PhotoKitIntegrationTests: XCTestCase {
         func sizes(_ k: String) -> [Int] { (r[k] ?? "").split(separator: ",").compactMap { Int($0) } }
 
         XCTAssertEqual(r["access"], "full")
-        XCTAssertGreaterThanOrEqual(n("photoKitCount"), 39)
+        XCTAssertGreaterThanOrEqual(n("photoKitCount"), 43)
         XCTAssertEqual(n("ids"), n("photoKitCount"), "every asset is seen once")
         XCTAssertEqual(n("analyzed"), n("photoKitCount"))
         XCTAssertEqual(n("skipped"), 0)
@@ -38,6 +38,16 @@ final class PhotoKitIntegrationTests: XCTestCase {
         XCTAssertEqual(n("recordings"), 1)
         XCTAssertTrue([[2, 2], [2, 2, 2]].contains(sizes("exact")), "three pairs planted, one copy may be deleted already")
         XCTAssertEqual(sizes("near"), [2, 2])
+        XCTAssertEqual((r["nearVideos"] ?? "").split(separator: ",").map { $0.prefix(2) }, ["2:"], "the re-saved video only, not the one that merely opens the same way")
+        XCTAssertEqual(n("local"), n("photoKitCount"), "nothing here is in iCloud")
+        XCTAssertEqual(r["slices"], "true")
+        // The biggest picture is stored sideways, so its height must come out larger than its width.
+        for (level, least) in [("grid", 380), ("review", 700), ("full", 2900)] {
+            let v = (r["pixels_\(level)"] ?? "").split(separator: " ").first.map(String.init) ?? "", side = v.split(separator: "x").compactMap { Int($0) }
+            XCTAssertEqual(side.count, 2, "\(level): \(v)")
+            if side.count == 2 { XCTAssertGreaterThan(side[1], side[0], level); XCTAssertGreaterThanOrEqual(side[1], least, level) }
+        }
+        XCTAssertTrue((r["videoFrames"] ?? "").hasPrefix("5 at "))
         XCTAssertTrue(sizes("burst").contains(4))
         if r["similarModel"] == "true" { XCTAssertTrue(sizes("similar").contains { $0 >= 3 }, "four takes of one scene were planted") }
         XCTAssertTrue((2...6).contains(n("blurry")))

@@ -64,6 +64,8 @@ final class JourneyTests: XCTestCase {
         app.buttons["See results"].tap()
         XCTAssertTrue(app.buttons["startReview"].waitForExistence(timeout: 10))
         shot("06-home")
+        app.swipeUp(); usleep(700_000); shot("06b-home-more")
+        app.swipeDown(); usleep(500_000)
 
         app.tabBars.buttons["Clean"].tap()
         XCTAssertTrue(app.buttons["clean.exact"].waitForExistence(timeout: 5))
@@ -71,7 +73,7 @@ final class JourneyTests: XCTestCase {
         app.buttons["clean.exact"].tap()
         usleep(1_500_000)
         shot("08-exact-list")
-        app.scrollViews.buttons.firstMatch.tap()
+        app.buttons["Review one by one"].firstMatch.tap()
         let keep = app.buttons["Keep recommended"]
         XCTAssertTrue(keep.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["reviewAndDelete"].exists, "nothing may be marked before the user acts")
@@ -111,21 +113,35 @@ final class JourneyTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         usleep(1_500_000)
 
-        app.tabBars.buttons["Library"].tap(); usleep(1_800_000); shot("14-library")
-        app.tabBars.buttons["Storage"].tap(); usleep(1_200_000); shot("15-storage")
-        app.swipeUp(); usleep(600_000); shot("16-storage-more")
+        app.tabBars.buttons["Library"].tap(); usleep(2_500_000); shot("14-library")
+        app.buttons["gridCell"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Details"].waitForExistence(timeout: 10))
+        sleep(2); shot("14b-viewer")
+        app.swipeLeft(); usleep(1_500_000); shot("14c-viewer-next")
+        app.buttons["Details"].tap(); usleep(1_500_000); shot("14d-details")
+        app.swipeDown(velocity: .fast); usleep(1_200_000)
+        if !app.buttons["Close"].isHittable { app.swipeDown(velocity: .fast); usleep(1_200_000) }
+        app.buttons["Close"].tap(); usleep(1_200_000)
+        for _ in 0..<4 { app.swipeUp(velocity: .fast) }
+        for _ in 0..<4 { app.swipeDown(velocity: .fast) }
+        app.tabBars.buttons["Storage"].tap(); usleep(1_500_000); shot("15-storage")
+        app.swipeUp(); usleep(800_000); shot("16-storage-more")
         app.tabBars.buttons["Settings"].tap(); usleep(800_000); shot("17-settings")
-        app.buttons["Google Photos Assistant"].firstMatch.tap(); usleep(800_000); shot("18-google-photos")
+        let assistant = app.buttons["Google Photos Assistant"].firstMatch
+        for _ in 0..<4 where !(assistant.exists && assistant.isHittable) { app.swipeUp(); usleep(500_000) }
+        assistant.tap(); usleep(800_000); shot("18-google-photos")
         app.tabBars.buttons["Home"].tap(); usleep(800_000)
-        XCTAssertTrue(app.staticTexts["Deleted with PhotoWise"].waitForExistence(timeout: 5) || app.swipeAndFind("Deleted with PhotoWise"))
         shot("19-home-after")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1 item, confirmed by Photos'")).firstMatch.exists || app.swipeAndFind("1 item, confirmed by Photos"))
 
         // Everything survives a relaunch, without scanning again.
         app.terminate()
         app.launchArguments = []
         app.launch()
         XCTAssertTrue(app.buttons["startReview"].waitForExistence(timeout: 15), "results were not saved")
-        app.buttons["startReview"].tap()
+        let review = app.buttons["startReview"]
+        for _ in 0..<3 where !review.isHittable { app.swipeUp(); usleep(400_000) }
+        review.tap()
         XCTAssertTrue(app.buttons["Keep all"].waitForExistence(timeout: 5))
         for name in ["20-review", "21-review-next", "22-review-next", "23-review-next", "24-review-next", "25-review-next"] {
             usleep(900_000); shot(name)
@@ -140,12 +156,22 @@ final class JourneyTests: XCTestCase {
         sleep(1); shot("30-dark-home")
         app.tabBars.buttons["Clean"].tap()
         usleep(500_000); shot("31-dark-clean")
-        for (row, name) in [("Blurry photos", "32-dark-blurry"), ("Large videos", "33-dark-videos")] {
-            let b = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch
+        for (row, name) in [("clean.burst", "32a-dark-bursts"), ("clean.nearVideos", "32b-dark-duplicate-videos"), ("clean.blurry", "32-dark-blurry"), ("clean.videos", "33-dark-videos")] {
+            let b = app.buttons[row]
             var tries = 0
             while !(b.exists && b.isHittable) && tries < 5 { app.swipeUp(); tries += 1 }
             b.tap()
-            usleep(1_500_000); shot(name)
+            usleep(1_800_000); shot(name)
+            if row == "clean.nearVideos", app.buttons["Review one by one"].exists {
+                app.buttons["Review one by one"].tap(); sleep(5); shot("32c-dark-video-review")
+                app.swipeUp(); usleep(900_000); shot("32d-dark-video-frames")
+                app.navigationBars.buttons.firstMatch.tap(); usleep(700_000)
+            }
+            if row == "clean.videos" {
+                app.buttons["videoRow"].firstMatch.tap(); sleep(4); shot("33b-dark-video")
+                app.buttons["playVideo"].tap(); sleep(3); shot("33c-dark-playing")
+                app.buttons["Done"].firstMatch.tap(); usleep(900_000)
+            }
             app.navigationBars.buttons.firstMatch.tap()
             usleep(600_000)
         }
@@ -154,7 +180,8 @@ final class JourneyTests: XCTestCase {
 
 private extension XCUIApplication {
     func swipeAndFind(_ text: String) -> Bool {
-        for _ in 0..<4 { if staticTexts[text].exists { return true }; swipeUp() }
-        return staticTexts[text].exists
+        let e = descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        for _ in 0..<4 { if e.exists { return true }; swipeUp() }
+        return e.exists
     }
 }

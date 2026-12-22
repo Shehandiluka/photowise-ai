@@ -1,19 +1,22 @@
-import AVKit
 import PhotoWiseCore
 import SwiftUI
 
 struct VideosView: View {
-    private enum Sort: String, CaseIterable { case all = "All", long = "Over 5 min", recordings = "Screen recordings" }
+    let recordingsOnly: Bool
+    private enum Length: String, CaseIterable { case all = "All", long = "Over 5 min", short = "Under 10 s" }
+    private enum Order: String, CaseIterable { case size = "Largest first", length = "Longest first", newest = "Newest first" }
     @Environment(AppModel.self) private var model
     @State private var videos: [IndexedPhoto]?
-    @State private var sort = Sort.all
+    @State private var length = Length.all
+    @State private var order = Order.size
     @State private var opened: IndexedPhoto?
 
     private var shown: [IndexedPhoto] {
-        switch sort {
-        case .all: return videos ?? []
-        case .long: return (videos ?? []).filter { $0.asset.duration > 300 }
-        case .recordings: return (videos ?? []).filter(\.asset.isScreenRecording)
+        let v = (videos ?? []).filter { length == .all || (length == .long ? $0.asset.duration > 300 : $0.asset.duration < 10) }
+        switch order {
+        case .size: return v
+        case .length: return v.sorted { $0.asset.duration > $1.asset.duration }
+        case .newest: return v.sorted { ($0.asset.creationDate ?? .distantPast) > ($1.asset.creationDate ?? .distantPast) }
         }
     }
 
@@ -21,36 +24,36 @@ struct VideosView: View {
         Group {
             if videos == nil { ProgressView() } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
-                        Picker("Show", selection: $sort) { ForEach(Sort.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
-                        if shown.isEmpty {
-                            EmptyState(symbol: "film", title: "No videos here", message: "Nothing in your library matches.").padding(.top, 60)
-                        }
+                    LazyVStack(alignment: .leading, spacing: Space.m) {
+                        Picker("Length", selection: $length) { ForEach(Length.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+                        Text("\(plural(shown.count, "video")), \(shown.reduce(Int64(0)) { $0 + $1.asset.fileSize }.fileSizeText)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
+                        if shown.isEmpty { EmptyState(symbol: "film", title: "No videos here", message: "Nothing in your library matches.").padding(.top, 40) }
+                        let biggest = Double(max(1, videos?.first?.asset.fileSize ?? 1))
                         ForEach(shown) { v in
-                            HStack(spacing: 12) {
-                                Button { opened = v } label: { VideoRow(video: v, share: Double(v.asset.fileSize) / Double(max(1, videos?.first?.asset.fileSize ?? 1))) }
-                                    .buttonStyle(.plain)
+                            HStack(spacing: Space.xs) {
+                                Button { opened = v } label: { VideoRow(video: v, share: Double(v.asset.fileSize) / biggest) }.buttonStyle(.plain).accessibilityIdentifier("videoRow")
                                 Button { Task { await model.toggle(v.id) } } label: {
                                     Image(systemName: model.isSelected(v.id) ? "xmark.circle.fill" : "circle").font(.title2)
                                         .foregroundStyle(model.isSelected(v.id) ? Theme.reject : Theme.secondaryInk).frame(width: 44, height: 44)
                                 }
                                 .accessibilityLabel(model.isSelected(v.id) ? "Unmark" : "Mark for deletion")
                             }
-                            .padding(10)
-                            .background(Theme.surface, in: .rect(cornerRadius: Theme.corner))
+                            .padding(Space.s)
+                            .background(Theme.surface, in: .rect(cornerRadius: Radius.card))
                         }
                     }
-                    .padding(16)
+                    .padding(Space.l)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenBackground()
         .foregroundStyle(Theme.ink)
-        .navigationTitle("Large videos")
+        .navigationTitle(recordingsOnly ? "Screen recordings" : "Large videos")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Menu("Sort", systemImage: "arrow.up.arrow.down") { Picker("Order", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.rawValue) } } } }
         .task(id: model.revision) {
-            do { videos = try await model.index.list(.videosBySize, limit: 5000) } catch { model.report(error) }
+            do { videos = try await model.index.list(recordingsOnly ? .screenRecordings : .videosBySize, limit: 20_000) } catch { model.report(error) }
         }
         .sheet(item: $opened) { VideoDetailView(video: $0) }
     }
@@ -62,13 +65,13 @@ private struct VideoRow: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 12) {
-            ContactFrame(asset: video.asset, mark: model.isSelected(video.id) ? .reject : .none, pixels: 240).frame(width: 84, height: 84)
+        HStack(spacing: Space.m) {
+            ContactFrame(asset: video.asset, mark: model.isSelected(video.id) ? .reject : .none).frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 4) {
-                Text(video.asset.sizeText).font(.smallFigure)
+                Text(video.asset.sizeText).font(.smallFigure).lineLimit(1).minimumScaleFactor(0.7)
                 Capsule().fill(Theme.sunken).frame(height: 5)
                     .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(Theme.video).frame(width: max(4, g.size.width * share)) } }
-                Text([video.asset.resolutionName, video.asset.bitrateMbps.map { "\(Int($0.rounded())) Mbps" }, video.asset.isScreenRecording ? "screen recording" : nil].compactMap { $0 }.joined(separator: ", "))
+                Text([video.asset.resolutionName, video.asset.bitrateMbps.map { "\(Int($0.rounded())) Mbps" }].compactMap { $0 }.joined(separator: ", "))
                 Text(video.asset.dateText)
             }
             .font(.caption).foregroundStyle(Theme.secondaryInk)
@@ -85,39 +88,24 @@ private struct VideoDetailView: View {
     let video: IndexedPhoto
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var player: AVPlayer?
-    @State private var frames: [UIImage] = []
-    @State private var isLoading = false
+    @State private var frames: [UIImage]?
+    @State private var download = 0
+    @State private var isLoading = true
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ZStack {
-                        if let player { VideoPlayer(player: player) } else {
-                            AssetThumbnail(id: video.id, pixels: 900)
-                            Button {
-                                isLoading = true
-                                Task {
-                                    if let item = await AssetImages.shared.playerItem(for: video.id) { player = AVPlayer(playerItem: item); player?.play() }
-                                    isLoading = false
-                                }
-                            } label: {
-                                Group { if isLoading { ProgressView().tint(.white) } else { Image(systemName: "play.fill") } }
-                                    .font(.title).foregroundStyle(.white).frame(width: 72, height: 72).background(.black.opacity(0.55), in: .circle)
-                            }
-                            .accessibilityLabel("Play")
-                        }
-                    }
-                    .frame(height: 280)
-                    .clipShape(.rect(cornerRadius: Theme.frameCorner))
-                    if !frames.isEmpty {
-                        HStack(spacing: 3) {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    VideoStage(asset: video.asset).frame(height: 320).clipShape(.rect(cornerRadius: Radius.photo))
+                    if let frames {
+                        HStack(spacing: 2) {
                             ForEach(frames.indices, id: \.self) { i in
-                                Color.clear.aspectRatio(1, contentMode: .fit).overlay { Image(uiImage: frames[i]).resizable().scaledToFill() }.clipped()
+                                Color.clear.aspectRatio(0.9, contentMode: .fit).overlay { Image(uiImage: frames[i]).resizable().interpolation(.high).scaledToFill() }.clipped()
                             }
                         }
-                        .accessibilityHidden(true)
+                        .clipShape(.rect(cornerRadius: Radius.photo)).accessibilityElement().accessibilityLabel("Frames from the video").accessibilityIdentifier("frameStrip")
+                    } else if isLoading { ProgressView().frame(maxWidth: .infinity) } else {
+                        Button("Load frames from iCloud") { download += 1 }.buttonStyle(QuietButtonStyle(color: Theme.keep))
                     }
                     Card {
                         LabeledContent("Size", value: video.asset.sizeText)
@@ -125,11 +113,12 @@ private struct VideoDetailView: View {
                         LabeledContent("Resolution", value: "\(video.asset.resolutionName), \(video.asset.dimensionsText)")
                         if let b = video.asset.bitrateMbps { LabeledContent("Bit rate", value: "\(b.formatted(.number.precision(.fractionLength(1)))) Mbps") }
                         LabeledContent("Recorded", value: video.asset.dateText)
+                        LabeledContent("Original", value: video.asset.isCloudOnly.map { $0 ? "In iCloud when last checked" : "On this iPhone when last checked" } ?? "Not checked")
                     }
                     Button(model.isSelected(video.id) ? "Unmark" : "Mark for deletion") { Task { await model.toggle(video.id) } }
                         .buttonStyle(QuietButtonStyle(color: model.isSelected(video.id) ? Theme.ink : Theme.reject))
                 }
-                .padding(16)
+                .padding(Space.l)
             }
             .screenBackground()
             .foregroundStyle(Theme.ink)
@@ -137,7 +126,10 @@ private struct VideoDetailView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
-        .task { frames = await AssetImages.shared.frames(for: video.id, count: 5) }
-        .onDisappear { player?.pause() }
+        .task(id: download) {
+            isLoading = true
+            frames = await AssetImages.shared.frames(for: video.asset, edge: 360, allowNetwork: download > 0)
+            isLoading = false
+        }
     }
 }

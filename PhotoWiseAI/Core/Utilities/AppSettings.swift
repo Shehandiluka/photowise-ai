@@ -32,6 +32,9 @@ final class AppSettings {
     var classifyPhotos: Bool { didSet { defaults.set(classifyPhotos, forKey: "classifyPhotos") } }
     var recentDays: Int { didSet { defaults.set(recentDays, forKey: "recentDays") } }
     var scanInBackground: Bool { didSet { defaults.set(scanInBackground, forKey: "scanInBackground") } }
+    var gridColumns: Int { didSet { defaults.set(gridColumns, forKey: "gridColumns") } }
+    /// Whether previews kept in iCloud may be fetched by Photos without asking each time.
+    var cloudPreviews: CloudPreviews { didSet { defaults.set(cloudPreviews.rawValue, forKey: "cloudPreviews"); NetworkPolicy.shared.preference = cloudPreviews } }
     /// What the user told us about their own Google Photos backup. PhotoWise cannot check it.
     var backupConfirmedAt: Date? { didSet { defaults.set(backupConfirmedAt, forKey: "backupConfirmedAt") } }
 
@@ -42,8 +45,13 @@ final class AppSettings {
         classifyPhotos = defaults.object(forKey: "classifyPhotos") as? Bool ?? true
         recentDays = defaults.object(forKey: "recentDays") as? Int ?? 30
         scanInBackground = defaults.object(forKey: "scanInBackground") as? Bool ?? true
+        gridColumns = defaults.object(forKey: "gridColumns") as? Int ?? 3
+        cloudPreviews = defaults.string(forKey: "cloudPreviews").flatMap(CloudPreviews.init) ?? .wifi
         backupConfirmedAt = defaults.object(forKey: "backupConfirmedAt") as? Date
     }
+
+    /// Property observers don't run during init, so the shared policy is told once at launch.
+    func apply() { NetworkPolicy.shared.preference = cloudPreviews }
 
     var policy: ProtectionPolicy { ProtectionPolicy(recentDays: recentDays) }
 

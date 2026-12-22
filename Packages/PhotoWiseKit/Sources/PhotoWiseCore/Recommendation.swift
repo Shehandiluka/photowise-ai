@@ -114,6 +114,10 @@ public enum Recommender {
                 }
             }
         }
+        if type == .near, candidates.dropFirst().allSatisfy({ GroupingEngine.haveSameFileFacts($0.asset, first.asset) }) {
+            reasons = reasons.filter { !$0.hasPrefix("Highest") && !$0.hasPrefix("Largest") }
+            reasons.append("Same dimensions and file size, but the originals are not on this iPhone, so they could not be compared byte for byte")
+        }
         if reasons.isEmpty { reasons.append("Very close call. Pick whichever you prefer") }
         return (best.asset.id, reasons)
     }

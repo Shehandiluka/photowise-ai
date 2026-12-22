@@ -9,7 +9,12 @@ final class StageTimings: @unchecked Sendable {
     private var preview = Duration.zero, analysis = Duration.zero, count = 0
     func add(preview p: Duration, analysis a: Duration) { lock.withLock { preview += p; analysis += a; count += 1 } }
     var averages: (preview: Double, analysis: Double) {
-        lock.withLock { count == 0 ? (0, 0) : (preview / .milliseconds(1) / Double(count), analysis / .milliseconds(1) / Double(count)) }
+        lock.lock()
+        defer { lock.unlock() }
+        guard count > 0 else { return (0, 0) }
+        let ms = Duration.milliseconds(1), n = Double(count)
+        let p: Double = preview / ms, a: Double = analysis / ms
+        return (p / n, a / n)
     }
 }
 
@@ -129,31 +134,58 @@ enum DeviceCheck {
         let cores = Double(info.activeProcessorCount)
 
         func n(_ v: Double, _ digits: Int = 1) -> String { String(format: "%.\(digits)f", v) }
-        var lines = [
-            "PhotoWise AI device check",
-            "app=\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") ?? "?"))",
-            "date=\(Date().formatted(.iso8601))",
-            "device=\(model()) iOS \(UIDevice.current.systemVersion)",
-            "access=\(full.access.rawValue)",
-            "requested=\(limit == .max ? "all" : "\(limit)")",
-            "items=\(full.totalAssets) photos=\(stats.images) videos=\(stats.videos)",
-            "analyzed=\(full.analyzed) skipped=\(full.skipped)",
-            "skip_reasons=\(full.skipReasons.map { "\($0.key.rawValue):\($0.value)" }.sorted().joined(separator: ","))",
-            "full_scan_s=\(n(full.duration))",
-            "per_item_ms=\(n(full.duration * 1000 / Double(max(1, full.totalAssets))))",
-            "repeat_scan_s=\(n(repeated.duration, 2))",
-            "preview_ms=\(n(t.preview)) analysis_ms=\(n(t.analysis))",
-            "cpu_s=\(n(fullCPU)) cpu_share=\(n(fullCPU / max(full.duration, 0.1) / cores * 100, 0))% of \(Int(cores)) cores",
-            "memory_start_mb=\(n(monitor.startMemory, 0)) memory_peak_mb=\(n(monitor.peakMemory, 0))",
-            "thermal_worst=\(ResourceMonitor.name(monitor.worstThermal)) thermal_seconds=\(monitor.thermal.map { "\($0.key):\(Int($0.value))" }.sorted().joined(separator: ","))",
-            "battery_used_points=\(monitor.batteryUsed.map { n($0, 0) } ?? "unknown") charging=\(UIDevice.current.batteryState != .unplugged) low_power=\(info.isLowPowerModeEnabled)",
-            "database_mb=\(n(Double(databaseSize) / 1_048_576)) cache_growth_mb=\(n(Double(size(of: .cachesDirectory) - cacheBefore) / 1_048_576))",
-            "groups=\(GroupType.allCases.map { "\($0.rawValue):\(stats.groupCounts[$0] ?? 0)" }.joined(separator: ",")) blurry=\(stats.blurry)",
-            "exact_unverified=\(full.unverifiedCandidates) sizes_reported=\(stats.exactSizeCount)",
-            "similar_model=\(VisionSupport.canFindSimilar)",
-        ]
+        var lines: [String] = []
+        lines.append("PhotoWise AI device check")
+        lines.append("app=\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") ?? "?") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") ?? "?"))")
+        lines.append("date=\(Date().formatted(.iso8601))")
+        lines.append("device=\(model()) iOS \(UIDevice.current.systemVersion)")
+        lines.append("access=\(full.access.rawValue)")
+        lines.append("requested=\(limit == .max ? "all" : "\(limit)")")
+        lines.append("items=\(full.totalAssets) photos=\(stats.images) videos=\(stats.videos)")
+        lines.append("analyzed=\(full.analyzed) skipped=\(full.skipped)")
+        lines.append("skip_reasons=\(full.skipReasons.map { "\($0.key.rawValue):\($0.value)" }.sorted().joined(separator: ","))")
+        lines.append("full_scan_s=\(n(full.duration))")
+        lines.append("per_item_ms=\(n(full.duration * 1000 / Double(max(1, full.totalAssets))))")
+        lines.append("repeat_scan_s=\(n(repeated.duration, 2))")
+        lines.append("preview_ms=\(n(t.preview)) analysis_ms=\(n(t.analysis))")
+        lines.append("cpu_s=\(n(fullCPU)) cpu_share=\(n(fullCPU / max(full.duration, 0.1) / cores * 100, 0))% of \(Int(cores)) cores")
+        lines.append("memory_start_mb=\(n(monitor.startMemory, 0)) memory_peak_mb=\(n(monitor.peakMemory, 0))")
+        lines.append("thermal_worst=\(ResourceMonitor.name(monitor.worstThermal)) thermal_seconds=\(monitor.thermal.map { "\($0.key):\(Int($0.value))" }.sorted().joined(separator: ","))")
+        lines.append("battery_used_points=\(monitor.batteryUsed.map { n($0, 0) } ?? "unknown") charging=\(UIDevice.current.batteryState != .unplugged) low_power=\(info.isLowPowerModeEnabled)")
+        lines.append("database_mb=\(n(Double(databaseSize) / 1_048_576)) cache_growth_mb=\(n(Double(size(of: .cachesDirectory) - cacheBefore) / 1_048_576))")
+        lines.append("groups=\(GroupType.allCases.map { "\($0.rawValue):\(stats.groupCounts[$0] ?? 0)" }.joined(separator: ",")) blurry=\(stats.blurry)")
+        lines.append("exact_unverified=\(full.unverifiedCandidates) sizes_reported=\(stats.exactSizeCount)")
+        lines.append("originals_local=\(stats.localOriginals) originals_icloud=\(stats.cloudOriginals) unknown=\(stats.unknownLocation)")
+        lines.append("similar_model=\(VisionSupport.canFindSimilar)")
+        lines += await pictures(try await index.list(.all, limit: 20_000).map(\.asset))
         if monitor.leftForeground { lines.append("warning=PhotoWise left the screen during the check, so times are not reliable") }
         return lines.joined(separator: "\n")
+    }
+
+    /// How fast and how sharp the pictures on screen are, with the user's own iCloud setting.
+    @MainActor
+    private static func pictures(_ assets: [PhotoAssetRecord]) async -> [String] {
+        var lines: [String] = []
+        for (level, count, w, h) in [(ImageLevel.grid, 60, 130.0, 130.0), (.review, 12, 180, 240)] {
+            for kind in [MediaKind.image, .video] {
+                let sample = assets.filter { $0.kind == kind }.shuffled().prefix(count)
+                guard !sample.isEmpty else { continue }
+                var times: [Double] = [], sharp = 0, problems: [String: Int] = [:]
+                AssetImages.shared.releaseMemory()
+                for a in sample {
+                    let r = ImageRequest(asset: a, level: level, viewWidth: w, viewHeight: h, scale: 3, fills: level == .grid), t = ContinuousClock.now
+                    for await e in AssetImages.shared.pipeline.events(for: r, allowNetwork: NetworkPolicy.shared.allowsAutomaticDownloads) {
+                        if case .final = e { sharp += 1; let took: Double = (ContinuousClock.now - t) / Duration.milliseconds(1); times.append(took) }
+                        if case .problem(let p) = e { problems["\(p)", default: 0] += 1 }
+                    }
+                }
+                times.sort()
+                func at(_ q: Double) -> String { times.isEmpty ? "-" : String(format: "%.0f", times[min(times.count - 1, Int(Double(times.count) * q))]) }
+                lines.append("\(level)_\(kind)=sharp \(sharp) of \(sample.count), ms p50 \(at(0.5)) p95 \(at(0.95))" + (problems.isEmpty ? "" : ", " + problems.map { "\($0.key) \($0.value)" }.sorted().joined(separator: " ")))
+            }
+        }
+        lines.append("icloud_previews=\(NetworkPolicy.shared.preference.rawValue) online=\(NetworkPolicy.shared.isOnline)")
+        return lines
     }
 
     private static func size(of folder: URL) -> Int {

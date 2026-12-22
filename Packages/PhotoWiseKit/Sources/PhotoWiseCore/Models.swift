@@ -22,7 +22,7 @@ public enum SkipReason: String, Sendable, Codable, CaseIterable {
 
     public var explanation: String {
         switch self {
-        case .cloudOnly: return "Stored only in iCloud, with no usable preview on this iPhone"
+        case .cloudOnly: return "In iCloud, and no preview could be loaded. Nothing is wrong with it"
         case .missing: return "No longer available in the photo library"
         case .undecodable: return "The preview could not be read"
         case .timedOut: return "Photos did not return a preview in time"
@@ -139,7 +139,7 @@ public enum PhotoCategory: String, Sendable, Codable, CaseIterable, Identifiable
 
 public struct ImageAnalysisRecord: Sendable, Hashable {
     /// Bump when an algorithm changes so existing results are recomputed.
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public var assetIdentifier: String
     public var perceptualHash: UInt64?
@@ -151,12 +151,14 @@ public struct ImageAnalysisRecord: Sendable, Hashable {
     /// 0...1 from Vision's face capture quality; nil when no face was found.
     public var faceQuality: Double?
     public var category: PhotoCategory?
+    /// Long edge in pixels of the preview that was analysed. Small ones hide the differences between photos.
+    public var previewEdge: Int?
     public var analysisVersion: Int
 
     public init(
         assetIdentifier: String, perceptualHash: UInt64? = nil, differenceHash: UInt64? = nil,
         hashIsReliable: Bool = true, featurePrint: FeatureVector? = nil, quality: QualityReport? = nil,
-        faceQuality: Double? = nil, category: PhotoCategory? = nil,
+        faceQuality: Double? = nil, category: PhotoCategory? = nil, previewEdge: Int? = nil,
         analysisVersion: Int = ImageAnalysisRecord.currentVersion
     ) {
         self.assetIdentifier = assetIdentifier
@@ -167,6 +169,7 @@ public struct ImageAnalysisRecord: Sendable, Hashable {
         self.quality = quality
         self.faceQuality = faceQuality
         self.category = category
+        self.previewEdge = previewEdge
         self.analysisVersion = analysisVersion
     }
 }
@@ -208,14 +211,18 @@ public struct DuplicateGroup: Sendable, Hashable, Identifiable {
     public var confidence: Double
     public var recommendedKeepIdentifier: String?
     public var reasons: [String]
+    public var level: MatchConfidence
+    public var kind: MediaKind
 
-    public init(type: GroupType, members: [GroupMember], confidence: Double,
+    public init(type: GroupType, members: [GroupMember], confidence: Double, level: MatchConfidence = .high, kind: MediaKind = .image,
                 recommendedKeepIdentifier: String? = nil, reasons: [String] = []) {
         self.type = type
         self.members = members
         self.confidence = confidence
         self.recommendedKeepIdentifier = recommendedKeepIdentifier
         self.reasons = reasons
+        self.level = level
+        self.kind = kind
         // Derived from the membership, so a review decision stops applying once the group changes.
         self.id = type.rawValue + "-" + ContentDigest.hex(of: Data(members.map(\.assetIdentifier).sorted().joined(separator: "|").utf8)).prefix(24)
     }

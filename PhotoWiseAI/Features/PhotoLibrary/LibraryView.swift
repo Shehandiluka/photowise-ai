@@ -3,77 +3,169 @@ import SwiftUI
 
 struct LibraryView: View {
     @Environment(AppModel.self) private var model
-    private var filled: [PhotoCategory] { PhotoCategory.allCases.filter { (model.categories[$0]?.count ?? 0) > 0 } }
+    @State private var query = LibraryQuery()
 
     var body: some View {
         Group {
             if !model.access.canRead {
-                ScrollView { AccessNeeded().padding(16) }
+                ScrollView { AccessNeeded().padding(Space.l) }
             } else if !model.hasLoaded {
-                ProgressView()
+                ScrollView { Skeleton().padding(Space.l) }
             } else if model.stats.totalAssets == 0 {
-                EmptyState(symbol: "photo.on.rectangle", title: "No photos yet", message: "Your library appears here after the first scan.")
+                ScrollView { ScanCard().padding(Space.l) }
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if filled.isEmpty {
-                            Notice(symbol: "tag.slash", text: model.settings.classifyPhotos ? "Categories appear once the scan has looked at your photos." : "Categories are turned off in Settings.")
-                        }
-                        ForEach(filled) { c in
-                            NavigationLink(value: Route.category(c)) { CategoryRow(category: c, count: model.categories[c]?.count ?? 0) }.buttonStyle(.plain)
-                        }
-                        Text("Categories come from an on-device model and are sometimes wrong. Open a photo to correct it.")
-                            .font(.footnote).foregroundStyle(Theme.secondaryInk).padding(.top, 6)
-                    }
-                    .padding(16)
-                }
+                PhotoGrid(query: $query, showsControls: true)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenBackground()
+        .foregroundStyle(Theme.ink)
         .navigationTitle("Library")
-    }
-}
-
-private struct CategoryRow: View {
-    let category: PhotoCategory
-    let count: Int
-    @Environment(AppModel.self) private var model
-    @State private var samples: [IndexedPhoto] = []
-
-    var body: some View {
-        Card {
-            HStack {
-                Text(category.title).font(.headline)
-                Spacer()
-                Text(count.formatted()).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.secondaryInk)
-            }
-            .foregroundStyle(Theme.ink)
-            HStack(spacing: 4) {
-                ForEach(0..<4, id: \.self) { i in
-                    Group {
-                        if samples.indices.contains(i) { ContactFrame(asset: samples[i].asset, pixels: 240) } else { Color.clear }
-                    }
-                    .aspectRatio(1, contentMode: .fit)
-                }
+        .searchable(text: $query.search, prompt: "Food, 2023, screenshots")
+        .searchSuggestions {
+            if query.search.isEmpty {
+                ForEach(PhotoCategory.allCases.filter { (model.categories[$0]?.count ?? 0) > 0 }) { c in Text(c.title).searchCompletion(c.title) }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(category.title), \(plural(count, "photo"))")
-        .task(id: model.revision) { samples = (try? await model.index.list(.category(category), limit: 4)) ?? [] }
     }
 }
 
-/// A grid for one kind of clutter or category. Tapping opens a photo; Select mode marks.
+/// Every photo grid in the app: Library, screenshots, blurry photos, one category, items not checked.
+struct PhotoGrid: View {
+    @Binding var query: LibraryQuery
+    var filter: AssetFilter?
+    var showsControls = false
+    var emptyMessage = "Nothing matches."
+    @Environment(AppModel.self) private var model
+    @Environment(AppSettings.self) private var settings
+    @State private var photos: [IndexedPhoto]?
+    @State private var total: (count: Int, bytes: Int64) = (0, 0)
+    @State private var isSelecting = false
+    @State private var opened: Opened?
+    @State private var limit = 600
+    @State private var downloads = 0
+
+    private struct Opened: Identifiable { let id: String }
+    private struct Load: Hashable { let query: LibraryQuery, filter: AssetFilter?, revision: Int, limit: Int }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.m) {
+                if showsControls { chips }
+                status
+                if let photos {
+                    if photos.isEmpty { EmptyState(symbol: "magnifyingglass", title: "Nothing here", message: message).padding(.top, 40) } else { grid(photos) }
+                } else { ProgressView().frame(maxWidth: .infinity).padding(.top, 80) }
+            }
+            .padding(.vertical, Space.s)
+        }
+        .toolbar { controls }
+        .task(id: Load(query: query, filter: filter, revision: model.revision, limit: limit)) {
+            // Typing changes the query with every letter, so wait for a pause.
+            if !query.search.isEmpty { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            do {
+                let f = filter ?? .library(query)
+                photos = try await model.index.list(f, limit: limit)
+                total = try await model.index.totals(f)
+            } catch { model.report(error) }
+        }
+        .task {
+            while !Task.isCancelled {
+                let n = AssetImages.shared.downloads.count
+                if n != downloads { downloads = n }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        .sensoryFeedback(.selection, trigger: model.selection)
+        .fullScreenCover(item: $opened) { PhotoViewer(photos: photos ?? [], start: $0.id) }
+    }
+
+    private var message: String {
+        let unknown = LibraryQuery.parse(query.search).unknown
+        return unknown.isEmpty ? emptyMessage : "PhotoWise can search by category, month, year and type, not for “\(unknown.joined(separator: " "))”."
+    }
+
+    private var status: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(plural(total.count, "item")), \(total.bytes.fileSizeText)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
+            if isSelecting { Text("Tap to mark for deletion.").font(.footnote).foregroundStyle(Theme.secondaryInk) }
+            if downloads > 0 { Label("Loading \(plural(downloads, "preview")) from iCloud", systemImage: "icloud.and.arrow.down").font(.footnote).foregroundStyle(Theme.secondaryInk) }
+        }
+        .padding(.horizontal, Space.l)
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Space.s) {
+                ForEach(LibraryQuery.Media.allCases) { m in chip(m.title, query.media == m) { query.media = m } }
+                Rectangle().fill(Theme.hairline).frame(width: 1, height: 22)
+                ForEach(PhotoCategory.allCases.filter { (model.categories[$0]?.count ?? 0) > 0 }) { c in
+                    chip("\(c.title) \((model.categories[c]?.count ?? 0).formatted())", query.category == c) { query.category = query.category == c ? nil : c }
+                }
+            }
+            .padding(.horizontal, Space.l)
+        }
+    }
+
+    private func chip(_ title: String, _ isOn: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(isOn ? .semibold : .regular)).foregroundStyle(isOn ? Theme.onAccent : Theme.ink)
+                .padding(.horizontal, 14).frame(minHeight: 36).background(isOn ? Theme.keep : Theme.surface, in: .capsule).frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    @ToolbarContentBuilder
+    private var controls: some ToolbarContent {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu("View options", systemImage: "line.3.horizontal.decrease") {
+                @Bindable var settings = settings
+                Picker("Photos per row", selection: $settings.gridColumns) { ForEach([2, 3, 4, 5], id: \.self) { Text("\($0) per row").tag($0) } }
+                if showsControls {
+                    Picker("Order", selection: $query.order) { ForEach(LibraryQuery.Order.allCases) { Text($0.title).tag($0) } }
+                    Section("Show only") {
+                        ForEach(LibraryQuery.Fact.allCases) { f in
+                            Toggle(f.title, isOn: Binding { query.facts.contains(f) } set: { if $0 { query.facts.insert(f) } else { query.facts.remove(f) } })
+                        }
+                    }
+                    if query.isFiltered { Button("Clear filters", systemImage: "xmark") { let o = query.order; query = LibraryQuery(); query.order = o } }
+                }
+            }
+            if photos?.isEmpty == false { Button(isSelecting ? "Done" : "Select") { withAnimation(Motion.quick) { isSelecting.toggle() } } }
+        }
+    }
+
+    private func grid(_ photos: [IndexedPhoto]) -> some View {
+        LazyVGrid(columns: photoColumns(settings.gridColumns), spacing: 2) {
+            ForEach(photos) { p in
+                Button {
+                    if isSelecting { Task { await model.toggle(p.id) } } else { opened = Opened(id: p.id) }
+                } label: {
+                    AssetPicture(asset: p.asset)
+                        .aspectRatio(1, contentMode: .fit)
+                        .overlay { if model.isSelected(p.id) { Color.black.opacity(0.35) } }
+                        .overlay { PencilOverlay(mark: model.isSelected(p.id) ? .reject : .none, width: settings.gridColumns > 3 ? 3 : 5) }
+                        .overlay(alignment: .bottomLeading) { AssetBadges(asset: p.asset).padding(5) }
+                        .animation(Motion.quick, value: model.isSelected(p.id))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(p.asset.accessibilityText)
+                .accessibilityValue(model.isSelected(p.id) ? "Marked for deletion" : "")
+                .accessibilityIdentifier("gridCell")
+                .onAppear { if p.id == photos.last?.id, photos.count == limit { limit += 600 } }
+            }
+        }
+    }
+}
+
+/// A fixed grid for one kind of clutter.
 struct PhotoGridView: View {
     enum Kind: Hashable { case screenshots, blurry, category(PhotoCategory), skipped }
     let kind: Kind
     @Environment(AppModel.self) private var model
-    @State private var photos: [IndexedPhoto]?
-    @State private var isSelecting = false
-    @State private var opened: IndexedPhoto?
-    @State private var limit = 600
+    @State private var query = LibraryQuery()
 
     private var filter: AssetFilter {
         switch kind {
@@ -88,123 +180,138 @@ struct PhotoGridView: View {
         case .screenshots: return "Screenshots"
         case .blurry: return "Blurry photos"
         case .category(let c): return c.title
-        case .skipped: return "Not checked"
+        case .skipped: return "Not checked yet"
         }
     }
 
     var body: some View {
-        Group {
-            if let photos {
-                if photos.isEmpty { EmptyState(symbol: "checkmark.circle", title: "Nothing here", message: emptyMessage) } else { grid(photos) }
-            } else {
-                ProgressView()
-            }
+        VStack(spacing: 0) {
+            intro
+            PhotoGrid(query: $query, filter: filter, emptyMessage: kind == .blurry ? "No photo looked soft across its whole frame." : kind == .skipped ? "Everything PhotoWise can see has been checked." : "Nothing in this group.")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenBackground()
+        .foregroundStyle(Theme.ink)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if kind != .skipped, photos?.isEmpty == false { Button(isSelecting ? "Done" : "Select") { isSelecting.toggle() } } }
-        .task(id: "\(model.revision)-\(limit)") {
-            do { photos = try await model.index.list(filter, limit: limit) } catch { model.report(error) }
-        }
-        .sheet(item: $opened) { PhotoDetailView(photo: $0) }
-    }
-
-    private var emptyMessage: String {
-        switch kind {
-        case .blurry: return "No photo looked soft across its whole frame."
-        case .skipped: return "Every item PhotoWise can see has been checked."
-        default: return "Nothing in this group."
-        }
     }
 
     @ViewBuilder
-    private func intro() -> some View {
+    private var intro: some View {
         switch kind {
         case .blurry:
-            Notice(symbol: "heart.text.square", text: "Sharpness isn’t the same as value. A soft photo can still be the one you want.", color: Theme.keep)
+            Notice(symbol: "heart.text.square", text: "Sharpness isn’t the same as value. A soft photo can still be the one you want.", color: Theme.keep).padding([.horizontal, .top], Space.l)
         case .skipped:
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 ForEach(model.stats.skipReasons.sorted { $0.value > $1.value }, id: \.key) { r, n in
                     Notice(symbol: r == .cloudOnly ? "icloud" : "exclamationmark.triangle", text: "\(plural(n, "item")): \(r.explanation)")
                 }
-                Text("PhotoWise doesn’t download originals from iCloud. Open an item in Photos to bring it onto this iPhone, then scan again.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+                Button("Try these again") { model.startScan() }.buttonStyle(QuietButtonStyle(color: Theme.keep)).disabled(model.isScanning || model.stats.skipped == 0)
             }
+            .padding([.horizontal, .top], Space.l)
         default: EmptyView()
         }
     }
-
-    private func grid(_ photos: [IndexedPhoto]) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                intro()
-                if isSelecting { Text("Tap photos to mark them for deletion.").font(.footnote).foregroundStyle(Theme.secondaryInk) }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 4)], spacing: 4) {
-                    ForEach(photos) { p in
-                        Button {
-                            if isSelecting { Task { await model.toggle(p.id) } } else { opened = p }
-                        } label: {
-                            ContactFrame(asset: p.asset, mark: model.isSelected(p.id) ? .reject : .none, pixels: 320)
-                                .aspectRatio(1, contentMode: .fit)
-                                .animation(.snappy(duration: 0.2), value: model.isSelected(p.id))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(p.asset.accessibilityText)
-                        .accessibilityValue(model.isSelected(p.id) ? "Marked for deletion" : "")
-                        .onAppear { if p.id == photos.last?.id, photos.count == limit { limit += 600 } }
-                    }
-                }
-            }
-            .padding(16)
-        }
-        .sensoryFeedback(.selection, trigger: model.selection)
-    }
 }
 
-struct PhotoDetailView: View {
-    let photo: IndexedPhoto
+/// Full screen, swiping from one item to the next. Only the visible item and its neighbours are loaded.
+struct PhotoViewer: View {
+    let photos: [IndexedPhoto]
+    let start: String
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var current: String?
     @State private var zoom = ZoomState()
-    @State private var category: PhotoCategory?
+    @State private var showsDetails = false
+
+    private var photo: IndexedPhoto? { photos.first { $0.id == (current ?? start) } }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ZoomableAsset(asset: photo.asset, zoom: zoom)
-                        .frame(height: 380)
-                        .clipShape(.rect(cornerRadius: Theme.frameCorner))
-                    if let q = photo.quality { QualityCard(report: q) }
-                    Card {
-                        LabeledContent("Taken", value: photo.asset.dateText)
-                        LabeledContent("Dimensions", value: photo.asset.dimensionsText)
-                        LabeledContent("Size", value: photo.asset.sizeText)
-                        if photo.asset.isFavorite { LabeledContent("Favorite", value: "Yes") }
-                        if photo.category != nil || category != nil {
-                            Picker("Category", selection: Binding { category ?? photo.category ?? .other } set: { new in
-                                category = new
-                                Task {
-                                    do { try await model.index.correctCategory(new, for: photo.id); await model.refresh() } catch { model.report(error) }
-                                }
-                            }) {
-                                ForEach(PhotoCategory.allCases) { Text($0.title).tag($0) }
-                            }
-                            .tint(Theme.keep)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 0) {
+                    ForEach(photos) { p in
+                        Group {
+                            if p.asset.kind == .video { VideoStage(asset: p.asset) } else { ZoomableAsset(asset: p.asset, zoom: p.id == (current ?? start) ? zoom : ZoomState()) }
                         }
+                        .containerRelativeFrame([.horizontal, .vertical])
+                        .id(p.id)
                     }
-                    Button(model.isSelected(photo.id) ? "Unmark" : "Mark for deletion") { Task { await model.toggle(photo.id) } }
-                        .buttonStyle(QuietButtonStyle(color: model.isSelected(photo.id) ? Theme.ink : Theme.reject))
                 }
-                .padding(16)
+                .scrollTargetLayout()
             }
-            .screenBackground()
-            .foregroundStyle(Theme.ink)
-            .navigationTitle("Photo")
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.hidden)
+            .scrollPosition(id: $current)
+            .scrollDisabled(zoom.scale > 1)
+            .background(.black)
+            .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+            .onAppear { if current == nil { current = start } }
+            .onChange(of: current) { zoom.reset() }
+            .navigationTitle(photo?.asset.creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbarBackground(.black, for: .navigationBar).toolbarBackground(.visible, for: .navigationBar).toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
         }
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showsDetails) { if let photo { PhotoDetails(photo: photo).presentationDetents([.medium, .large]) } }
+    }
+
+    @ViewBuilder
+    private var bar: some View {
+        if let photo {
+            HStack(spacing: Space.m) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(photo.asset.sizeText).font(.subheadline.weight(.semibold))
+                    Text(photo.asset.kind == .video ? "\(photo.asset.dimensionsText), \(photo.asset.durationText)" : photo.asset.dimensionsText).font(.caption)
+                }
+                .monospacedDigit().accessibilityElement(children: .combine)
+                Spacer()
+                Button("Details") { showsDetails = true }.font(.subheadline.weight(.semibold)).frame(minWidth: 60, minHeight: 44)
+                Button(model.isSelected(photo.id) ? "Unmark" : "Mark") { Task { await model.toggle(photo.id) } }
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(model.isSelected(photo.id) ? .black : .white).padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(model.isSelected(photo.id) ? AnyShapeStyle(Theme.reject) : AnyShapeStyle(Color.white.opacity(0.18)), in: .capsule)
+                    .accessibilityLabel(model.isSelected(photo.id) ? "Unmark" : "Mark for deletion")
+            }
+            .foregroundStyle(.white).padding(.horizontal, Space.l).padding(.vertical, Space.s).background(Color(white: 0.09))
+        }
+    }
+}
+
+struct PhotoDetails: View {
+    let photo: IndexedPhoto
+    @Environment(AppModel.self) private var model
+    @State private var category: PhotoCategory?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.l) {
+                Card {
+                    LabeledContent("Taken", value: photo.asset.dateText)
+                    LabeledContent("Dimensions", value: photo.asset.dimensionsText)
+                    if photo.asset.kind == .video {
+                        LabeledContent("Length", value: photo.asset.durationText)
+                        if let b = photo.asset.bitrateMbps { LabeledContent("Bit rate", value: "\(b.formatted(.number.precision(.fractionLength(1)))) Mbps") }
+                    }
+                    LabeledContent("Size", value: photo.asset.sizeText)
+                    LabeledContent("Original", value: photo.asset.isCloudOnly.map { $0 ? "In iCloud when last checked" : "On this iPhone when last checked" } ?? "Not checked")
+                    if photo.asset.isFavorite { LabeledContent("Favorite", value: "Yes") }
+                    if photo.category != nil || category != nil {
+                        Picker("Category", selection: Binding { category ?? photo.category ?? .other } set: { new in
+                            category = new
+                            Task {
+                                do { try await model.index.correctCategory(new, for: photo.id); await model.refresh() } catch { model.report(error) }
+                            }
+                        }) {
+                            ForEach(PhotoCategory.allCases) { Text($0.title).tag($0) }
+                        }
+                        .tint(Theme.keep)
+                    }
+                }
+                if let q = photo.quality { QualityCard(report: q) }
+            }
+            .padding(Space.l)
+        }
+        .screenBackground().foregroundStyle(Theme.ink)
     }
 }
 
