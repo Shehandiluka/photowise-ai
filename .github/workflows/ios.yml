@@ -1,6 +1,6 @@
-# Builds and tests on GitHub's Macs. The core job runs the engine and Vision tests on macOS plus the 1k/10k/30k
-# benchmarks. The app job runs the integration and UI tests on a simulator with real Photos access, then packages the IPA.
-name: PhotoWise AI
+# Builds the app on a GitHub Mac, runs the UI and integration tests on a simulator with a real Photos library,
+# then packages the IPA and publishes it.
+name: App
 on:
   push:
     branches: [main]
@@ -8,22 +8,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: { group: photowise, cancel-in-progress: true }
+concurrency: { group: photowise-app, cancel-in-progress: true }
 jobs:
-  core:
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Environment audit
-        run: sw_vers; xcodebuild -version; swift --version; xcodebuild -showsdks | grep -i ios; xcrun simctl list runtimes; sysctl -n machdep.cpu.brand_string hw.ncpu
-      - name: Unit and Vision tests
-        working-directory: Packages/PhotoWiseKit
-        run: set -o pipefail; swift test 2>&1 | tee /tmp/core.log | grep -E "error|CALIBRATION|BENCH|Executed|skipped"
-      - name: Benchmarks (release)
-        working-directory: Packages/PhotoWiseKit
-        env: { PHOTOWISE_BENCH: "1" }
-        run: set -o pipefail; swift test -c release -Xswiftc -enable-testing --filter "ScaleTests|testVisionThroughput" 2>&1 | grep -E "error|BENCH|Executed"
   app:
     runs-on: macos-15
     timeout-minutes: 60
@@ -71,6 +57,12 @@ jobs:
                   if n.endswith(".png"): shutil.copy("shots/" + a["exportedFileName"], "screens/" + n)
           print(sorted(os.listdir("screens")))
           PY
+      - name: Keep the newest screenshots on the ci-screens branch
+        if: always() && env.SIM != ''
+        run: |
+          mkdir pub && cp screens/*.png pub/ 2>/dev/null || true
+          cd pub && git init -q -b ci-screens && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screens
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results, path: "screens/*.png\n*.log", if-no-files-found: ignore }

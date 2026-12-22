@@ -13,16 +13,20 @@ struct PencilShape: Shape {
         case .keep:
             let c = CGPoint(x: r.midX, y: r.midY)
             for i in 0...44 {
-                let t = Double(i) / 40 * 2 * .pi - 2.2
-                let wobble = 1 + 0.035 * sin(t * 3) - Double(i) / 44 * 0.06
-                let pt = CGPoint(x: c.x + r.width / 2 * wobble * cos(t), y: c.y + r.height / 2 * wobble * sin(t))
+                let t: Double = Double(i) / 40 * 2 * Double.pi - 2.2
+                let drift: Double = Double(i) / 44 * 0.06
+                let wobble = CGFloat(1 + 0.035 * sin(t * 3) - drift)
+                let dx: CGFloat = r.width / 2 * wobble * CGFloat(cos(t))
+                let dy: CGFloat = r.height / 2 * wobble * CGFloat(sin(t))
+                let pt = CGPoint(x: c.x + dx, y: c.y + dy)
                 if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
             }
         case .reject:
-            p.move(to: CGPoint(x: r.minX + r.width * 0.06, y: r.minY + r.height * 0.10))
-            p.addQuadCurve(to: CGPoint(x: r.maxX - r.width * 0.05, y: r.maxY - r.height * 0.04), control: CGPoint(x: r.midX + r.width * 0.08, y: r.midY - r.height * 0.06))
-            p.move(to: CGPoint(x: r.maxX - r.width * 0.08, y: r.minY + r.height * 0.05))
-            p.addQuadCurve(to: CGPoint(x: r.minX + r.width * 0.04, y: r.maxY - r.height * 0.08), control: CGPoint(x: r.midX - r.width * 0.05, y: r.midY - r.height * 0.05))
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + r.width * x, y: r.minY + r.height * y) }
+            p.move(to: at(0.06, 0.10))
+            p.addQuadCurve(to: at(0.95, 0.96), control: at(0.58, 0.44))
+            p.move(to: at(0.92, 0.05))
+            p.addQuadCurve(to: at(0.04, 0.92), control: at(0.45, 0.45))
         }
         return p
     }
