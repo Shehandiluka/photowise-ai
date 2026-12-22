@@ -358,6 +358,11 @@ final class DeletionTests: XCTestCase {
         var g = exact(items.map(\.id))
         let review = ReviewGroup(group: g, items: items.map { ReviewItem(asset: $0, quality: nil, similarity: 1) })
         XCTAssertEqual(ProtectionPolicy().suggestedSelection(in: review, now: old + 86_400), ["x"])
+        for level in [MatchConfidence.possible, .low] {
+            g.level = level
+            XCTAssertTrue(ProtectionPolicy().suggestedSelection(in: ReviewGroup(group: g, items: review.items), now: old + 86_400).isEmpty, "unsure groups must be marked by hand")
+        }
+        g.level = .identical
         g.recommendedKeepIdentifier = nil
         XCTAssertTrue(ProtectionPolicy().suggestedSelection(in: ReviewGroup(group: g, items: review.items), now: old).isEmpty)
     }

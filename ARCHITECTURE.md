@@ -22,7 +22,7 @@ builds the real ones; tests pass fakes.
 1. **Index.** Reads metadata in batches of 500. File sizes are read only for new or changed items. Items the library no
    longer shows are removed, but only after a full, successful pass.
 2. **Analyze.** Takes pending items 64 at a time, up to 4 at once (2 in Low Power Mode or when hot, 1 when critical).
-   Each needs a preview of at most 512 px, with the network off. Each batch is one database transaction.
+   Each needs a preview of at most 512 px. If the phone has only a tiny copy, Photos may fetch a preview, on Wi-Fi only. Each batch is one database transaction.
 3. **Compare.** SHA-256 over the original bytes, only for items that share type, dimensions and size with another.
 4. **Group.** Rebuilds all groups from saved results.
 
@@ -34,6 +34,7 @@ The database is the checkpoint. An item stays pending until its result is saved,
 |---|---|
 | Exact | Same SHA-256 over every original resource, including a Live Photo's video |
 | Near | pHash ≤ 6 bits and dHash ≤ 10 bits apart, same shape, and not two separate camera shots. Screenshots: ≤ 1 bit |
+| Video | Same length and matching frames at 10, 30, 50, 70 and 90% |
 | Burst | Same burst identifier, or 3+ alike shots with gaps of 2 s or less |
 | Similar | Vision feature-print distance ≤ 0.5 to the group's anchor, taken within an hour |
 
@@ -41,6 +42,14 @@ The database is the checkpoint. An item stays pending until its result is saved,
 - The pHash index splits each hash into 8 bytes. Hashes 7 or fewer bits apart must share one byte, so no match is missed.
 - Two camera shots with different capture times are never called duplicates, however alike they look.
 - Only the recommended photo of a group moves on to the next, looser stage.
+
+Every group has a confidence: identical, very high, high or possible. Only high and above count towards the space that could
+be freed. A pair seen only as tiny copies is never more than possible.
+
+## Pictures
+
+`ImagePipeline` in the core decides what to ask for and when a picture is good enough. `PhotoKitImageFetcher` only passes
+requests to PhotoKit. There are three levels: grid, review and full screen. Views never talk to PhotoKit.
 
 ## Decisions
 

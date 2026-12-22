@@ -8,7 +8,9 @@ PhotoWise AI collects nothing. It has no server, account, advertising or analyti
 decisions. Never pictures, locations, file names or recognised text. The app checks whether a photo *has* a location, as a
 hint that a camera took it, and does not read or store where.
 
-**Network.** Only by your tap. Opening one item may fetch it from your own iCloud. Google links open outside the app.
+**Network.** The app contacts no server. Apple's Photos may fetch previews from your own iCloud, for what is on screen and, on
+Wi-Fi, during a scan. Settings → *Sharp previews from iCloud* limits or stops this. Originals are downloaded only by your tap.
+Google links open outside the app.
 
 **Removal.** Settings → Erase PhotoWise's index, or delete the app.
 

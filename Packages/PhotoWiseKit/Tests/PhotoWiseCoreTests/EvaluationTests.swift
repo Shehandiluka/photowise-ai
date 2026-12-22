@@ -63,6 +63,12 @@ final class EvaluationTests: XCTestCase {
                 for i in frames.indices { frames[i].row.asset.traits.insert(.savedFromElsewhere) }
                 let s = pairs(frames) { $0.name.dropLast(4) == $1.name.dropLast(4) }
                 print("EVAL \(name) \(part) different shots of one scene matched: \(percent(s.0, s.1))")
+                var levels: [String: Int] = [:], right: [String: Int] = [:]
+                for i in frames.indices { for j in 0..<i where frames[i].name.dropLast(4) == frames[j].name.dropLast(4) && near(frames[i], frames[j], settings) {
+                    levels["\(GroupingEngine.nearLevel(frames[i].row, frames[j].row))", default: 0] += 1
+                } }
+                for r in rows where r.set == "unrelated" && r.variant != "original" { if let o = byName[r.name], near(o, r, settings) { right["\(GroupingEngine.nearLevel(o.row, r.row))", default: 0] += 1 } }
+                print("EVAL \(name) \(part) confidence: wrong scene pairs \(levels), true copies \(right)")
                 let c = pairs(rows.filter { $0.set == "screens" })
                 print("EVAL \(name) \(part) different screenshots matched: \(percent(c.0, c.1))")
                 let precisionBase = found.filter { !["crop25", "mirror", "caption"].contains($0.key) }.values.reduce((0, 0)) { ($0.0 + $1.0, $0.1 + $1.1) }

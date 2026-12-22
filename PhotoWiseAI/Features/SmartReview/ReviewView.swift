@@ -119,6 +119,7 @@ struct ReviewView: View {
                 }
                 pictures(g)
                 Button { comparing = g } label: { Label("Compare up close", systemImage: "arrow.up.left.and.arrow.down.right") }.buttonStyle(QuietButtonStyle())
+                if g.group.level < .high { Notice(symbol: "hand.tap", text: "PhotoWise isn’t sure about this one. Tap each photo you want to delete.") }
                 if let note { Notice(symbol: "shield", text: note, color: Theme.keep) }
                 if g.group.kind == .video { FrameComparison(items: g.items) }
                 why(g)
@@ -167,6 +168,9 @@ struct ReviewView: View {
             .buttonStyle(QuietButtonStyle())
             if g.items.contains(where: { model.isSelected($0.id) }) {
                 Button("Done, next") { decide(g) {} }.buttonStyle(QuietButtonStyle(color: Theme.keep))
+            } else if g.group.level < .high {
+                // Not sure enough to mark several photos with one tap.
+                Button("Skip for now") { move(queue.next) }.buttonStyle(QuietButtonStyle())
             } else {
                 Button("Keep recommended") { keepRecommended(g) }.buttonStyle(QuietButtonStyle(color: Theme.keep)).disabled(g.recommended == nil)
             }

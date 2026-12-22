@@ -29,9 +29,9 @@ public struct ProtectionPolicy: Sendable {
     }
 
     /// What "Keep Recommended" selects. The recommended photo and protected ones are always left out,
-    /// so at least one copy stays.
+    /// so at least one copy stays. Groups PhotoWise is not sure of get nothing: those marks take a tap on each photo.
     public func suggestedSelection(in group: ReviewGroup, now: Date = Date()) -> [String] {
-        guard let keep = group.group.recommendedKeepIdentifier, group.items.contains(where: { $0.id == keep }) else { return [] }
+        guard group.group.level >= .high, let keep = group.group.recommendedKeepIdentifier, group.items.contains(where: { $0.id == keep }) else { return [] }
         return group.items.filter { $0.id != keep && protections(for: $0.asset, now: now).isEmpty }.map(\.id)
     }
 }

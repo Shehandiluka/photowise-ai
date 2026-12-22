@@ -1,6 +1,6 @@
 # Implementation report
 
-Version 1.0.0, 22 December 2026.
+This describes version 1.0.0. Version 2 is covered by the reports listed in [README.md](README.md).
 
 ## Completed and tested on a simulator or Mac
 

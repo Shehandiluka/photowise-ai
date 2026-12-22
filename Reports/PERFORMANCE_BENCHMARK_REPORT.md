@@ -9,7 +9,14 @@ Also covers `PERFORMANCE_BENCHMARKS.md` and `PERFORMANCE_REPORT.md` from the ear
 GitHub-hosted Mac (Apple M1, virtual), release build, generated pictures. Loading previews and running Vision are left
 out, and on a phone those take most of the time.
 
-@@BENCH@@
+| Items | Scan | Regroup | Rescan, no changes | Memory after | Index | Planted copies found | Wrong matches |
+|---|---|---|---|---|---|---|---|
+| 1,000 | 0.7 s | 0.02 s | 0.04 s | 10 MB | 1.7 MB | 20 of 20 | 0 |
+| 10,000 | 5.0 s | 0.27 s | 0.46 s | 12 MB | 18 MB | 200 of 200 | 0 |
+| 30,000 | 14.3 s | 0.76 s | 1.22 s | 22 MB | 56 MB | 600 of 600 | 0 |
+
+V2 stores more per item, so 30,000 items take 14.3 s instead of 11.0 s, and 56 MB instead of 50 MB.
+Memory is measured before and after, not at its peak.
 
 ## Whole app on a simulator
 
