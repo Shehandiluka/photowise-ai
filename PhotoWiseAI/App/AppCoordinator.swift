@@ -1,0 +1,85 @@
+import Observation
+import PhotoWiseCore
+import SwiftUI
+
+enum AppTab: Hashable { case home, clean, library, storage, settings }
+
+enum Route: Hashable {
+    case scan
+    case groups(GroupType)
+    case review([GroupType], startAt: String?)
+    case screenshots
+    case blurry
+    case videos
+    case category(PhotoCategory)
+    case skipped
+    case googlePhotos
+    case privacy
+    case permissions
+}
+
+@MainActor @Observable
+final class AppCoordinator {
+    var tab: AppTab = .home
+    var paths: [AppTab: [Route]] = [:]
+    var isDeleting = false
+
+    func path(_ tab: AppTab) -> Binding<[Route]> {
+        Binding { self.paths[tab] ?? [] } set: { self.paths[tab] = $0 }
+    }
+}
+
+struct RootView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        if settings.hasOnboarded { MainTabs() } else { OnboardingView() }
+    }
+}
+
+struct MainTabs: View {
+    @Environment(AppModel.self) private var model
+    @State private var coordinator = AppCoordinator()
+
+    var body: some View {
+        @Bindable var coordinator = coordinator
+        TabView(selection: $coordinator.tab) {
+            stack(.home) { DashboardView() }.tabItem { Label("Home", systemImage: "house") }.tag(AppTab.home)
+            stack(.clean) { CleanView() }.tabItem { Label("Clean", systemImage: "wand.and.stars") }.tag(AppTab.clean)
+            stack(.library) { LibraryView() }.tabItem { Label("Library", systemImage: "photo.on.rectangle") }.tag(AppTab.library)
+            stack(.storage) { StorageView() }.tabItem { Label("Storage", systemImage: "chart.bar.xaxis") }.tag(AppTab.storage)
+            stack(.settings) { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(AppTab.settings)
+        }
+        .tint(Theme.keep)
+        .environment(coordinator)
+        .sheet(isPresented: $coordinator.isDeleting) { DeletionView() }
+    }
+
+    private func stack<Content: View>(_ tab: AppTab, @ViewBuilder _ root: () -> Content) -> some View {
+        NavigationStack(path: coordinator.path(tab)) {
+            root()
+                .navigationDestination(for: Route.self, destination: destination)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !model.selection.isEmpty { SelectionBar() }
+        }
+        .animation(.snappy, value: model.selection.isEmpty)
+    }
+
+    @ViewBuilder
+    private func destination(_ route: Route) -> some View {
+        switch route {
+        case .scan: ScanView()
+        case .groups(let type): GroupListView(type: type)
+        case .review(let types, let id): ReviewView(types: types, startAt: id)
+        case .screenshots: PhotoGridView(kind: .screenshots)
+        case .blurry: PhotoGridView(kind: .blurry)
+        case .videos: VideosView()
+        case .category(let c): PhotoGridView(kind: .category(c))
+        case .skipped: PhotoGridView(kind: .skipped)
+        case .googlePhotos: GooglePhotosView()
+        case .privacy: PrivacyView()
+        case .permissions: PermissionsView()
+        }
+    }
+}

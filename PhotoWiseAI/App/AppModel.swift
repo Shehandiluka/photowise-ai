@@ -1,0 +1,253 @@
+import Foundation
+import Observation
+import Photos
+import PhotoWiseCore
+import UIKit
+
+/// App-wide state: access, scanning, the dashboard numbers and the deletion selection.
+@MainActor @Observable
+final class AppModel {
+    let settings: AppSettings
+    @ObservationIgnored let environment: AppEnvironment
+    var index: PhotoIndex { environment.index }
+
+    private(set) var access: LibraryAccess = .notDetermined
+    private(set) var stats = LibraryStats()
+    private(set) var years: [(year: Int, count: Int, bytes: Int64)] = []
+    private(set) var categories: [PhotoCategory: (count: Int, bytes: Int64)] = [:]
+    private(set) var lastSession: ScanSession?
+
+    private(set) var progress: ScanProgress?
+    private(set) var isScanning = false
+    private(set) var isPausing = false
+    private(set) var lastSummary: ScanSummary?
+    private(set) var scanMessage: String?
+    /// Similar photos rely on a Vision model that some environments lack.
+    private(set) var canFindSimilar = true
+
+    private(set) var selection: Set<String> = []
+    private(set) var selectedAssets: [PhotoAssetRecord] = []
+    /// Goes up whenever stored data changes, so screens know to reload.
+    private(set) var revision = 0
+
+    @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var observer: LibraryObserver?
+    @ObservationIgnored private var changeTask: Task<Void, Never>?
+    @ObservationIgnored private var backgroundID = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored private var resumeWhenActive = false
+    @ObservationIgnored private var hasStarted = false
+
+    init(environment: AppEnvironment, settings: AppSettings) {
+        self.environment = environment
+        self.settings = settings
+        access = PhotoKitLibrary.currentAccess()
+    }
+
+    var hasScanned: Bool { stats.analyzed + stats.skipped > 0 }
+    var selectedBytes: Int64 { selectedAssets.reduce(0) { $0 + $1.fileSize } }
+
+    // MARK: Lifecycle
+
+    func start() async {
+        guard !hasStarted else { return }
+        hasStarted = true
+        canFindSimilar = await Task.detached(priority: .utility) { VisionSupport.canFindSimilar }.value
+        do {
+            try await index.markInterruptedSessions()
+            selection = Set(try await index.decisions(.selectedForDeletion).map(\.assetIdentifier))
+        } catch { report(error) }
+        await refresh()
+        observeLibrary()
+    }
+
+    func refreshAccess() {
+        access = PhotoKitLibrary.currentAccess()
+        observeLibrary()
+    }
+
+    func requestAccess() async {
+        access = await PhotoKitLibrary.requestAccess()
+        observeLibrary()
+    }
+
+    private func observeLibrary() {
+        guard observer == nil, access.canRead, hasStarted else { return }
+        observer = LibraryObserver { [weak self] in Task { @MainActor in self?.libraryChanged() } }
+    }
+
+    /// Waits for changes to settle, then scans only what is new.
+    private func libraryChanged() {
+        changeTask?.cancel()
+        changeTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, !isScanning, hasScanned, UIApplication.shared.applicationState == .active else { return }
+            startScan(retrySkipped: false)
+        }
+    }
+
+    func refresh() async {
+        do {
+            stats = try await index.stats(policy: settings.policy)
+            years = try await index.countsByYear()
+            categories = try await index.categoryTotals()
+            lastSession = try await index.latestSession()
+            selectedAssets = try await index.assets(selection.sorted())
+            let known = Set(selectedAssets.map(\.id))
+            if known != selection {
+                // Photos deleted elsewhere drop out of the selection.
+                try await index.setDecision(nil, for: Array(selection.subtracting(known)))
+                selection = known
+            }
+            revision += 1
+        } catch { report(error) }
+    }
+
+    // MARK: Scanning
+
+    func startScan(retrySkipped: Bool = true) {
+        guard scanTask == nil else { return }
+        refreshAccess()
+        guard access.canRead else { return }
+        scanMessage = nil
+        isScanning = true
+        isPausing = false
+        progress = ScanProgress()
+        let options = settings.scanOptions(retrySkipped: retrySkipped), engine = environment.engine
+        scanTask = Task {
+            do {
+                lastSummary = try await engine.scan(options) { p in Task { @MainActor [weak self] in self?.receive(p) } }
+                Log.scan.info("Scan finished, whole library: \(self.lastSummary?.coversWholeLibrary ?? false)")
+            } catch is CancellationError {
+                scanMessage = resumeWhenActive ? nil : "Scan stopped. Everything finished so far is saved."
+            } catch ScanError.noAccess {
+                scanMessage = "PhotoWise can’t see your photos. Check access in Settings."
+            } catch {
+                report(error)
+            }
+            scanTask = nil
+            isScanning = false
+            isPausing = false
+            progress = nil
+            endBackgroundTime()
+            await refresh()
+        }
+    }
+
+    private func receive(_ p: ScanProgress) {
+        // Updates hop to the main actor one by one and may arrive after the scan has ended.
+        guard isScanning, p.fraction >= (progress?.fraction ?? 0) else { return }
+        progress = p
+        if p.isPaused { isPausing = false }
+    }
+
+    func pauseScan() {
+        isPausing = true
+        Task { await environment.engine.pause() }
+    }
+
+    func resumeScan() {
+        isPausing = false
+        progress?.isPaused = false
+        Task { await environment.engine.resume() }
+    }
+
+    func cancelScan() { scanTask?.cancel() }
+
+    /// Runs one scan to the end, for the background task.
+    func scanInBackground() async {
+        await start()
+        guard access.canRead, scanTask == nil else { return }
+        startScan(retrySkipped: false)
+        await scanTask?.value
+    }
+
+    func enteredBackground() {
+        guard isScanning, backgroundID == .invalid else { return }
+        backgroundID = UIApplication.shared.beginBackgroundTask(withName: "Finish scan batch") { [weak self] in
+            Task { @MainActor in
+                self?.resumeWhenActive = true
+                self?.cancelScan()
+                self?.endBackgroundTime()
+            }
+        }
+    }
+
+    func becameActive() {
+        endBackgroundTime()
+        refreshAccess()
+        guard hasStarted else { return }
+        if resumeWhenActive {
+            resumeWhenActive = false
+            Task {
+                await scanTask?.value
+                startScan(retrySkipped: false)
+            }
+        }
+    }
+
+    private func endBackgroundTime() {
+        guard backgroundID != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundID)
+        backgroundID = .invalid
+    }
+
+    /// Applies a new similarity level to results that are already saved.
+    func regroup() {
+        guard hasScanned, scanTask == nil else { return }
+        isScanning = true
+        var p = ScanProgress()
+        p.stage = .grouping
+        progress = p
+        scanTask = Task {
+            do { try await environment.engine.regroup(settings.scanOptions()) } catch { report(error) }
+            scanTask = nil
+            isScanning = false
+            progress = nil
+            await refresh()
+        }
+    }
+
+    // MARK: Selection
+
+    func isSelected(_ id: String) -> Bool { selection.contains(id) }
+
+    func toggle(_ id: String) async { await setSelected(!selection.contains(id), [id]) }
+
+    func setSelected(_ selected: Bool, _ ids: [String]) async {
+        do {
+            try await index.setDecision(selected ? .selectedForDeletion : nil, for: ids)
+            if selected { selection.formUnion(ids) } else { selection.subtract(ids) }
+            selectedAssets = try await index.assets(selection.sorted())
+        } catch { report(error) }
+    }
+
+    func clearSelection() async { await setSelected(false, Array(selection)) }
+
+    // MARK: Deletion
+
+    func deletionManager() -> DeletionManager {
+        DeletionManager(library: environment.library, index: index, policy: settings.policy)
+    }
+
+    func finishedDeletion(_ r: DeletionReport) async {
+        let gone = r.deleted + r.alreadyMissing
+        selection.subtract(gone)
+        AssetImages.shared.forget(gone)
+        await refresh()
+        regroup()
+    }
+
+    func eraseIndex() async {
+        cancelScan()
+        await scanTask?.value
+        do { try await index.eraseAll() } catch { report(error) }
+        selection = []
+        lastSummary = nil
+        await refresh()
+    }
+
+    func report(_ error: Error) {
+        Log.app.error("\(String(describing: error), privacy: .public)")
+        scanMessage = "Something went wrong: \(error.localizedDescription)"
+    }
+}

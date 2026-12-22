@@ -1,0 +1,86 @@
+import Foundation
+
+/// Turns Vision's image labels plus a few library facts into one of PhotoWise's categories.
+public enum CategoryRules {
+    public struct TextSummary: Sendable {
+        public var words: Int
+        public var amounts: Int
+        public var receiptTerms: Int
+        public init(words: Int, amounts: Int, receiptTerms: Int) {
+            self.words = words
+            self.amounts = amounts
+            self.receiptTerms = receiptTerms
+        }
+
+        /// Counts signals and discards the text itself; recognised text is never stored.
+        public init(lines: [String]) {
+            let terms: Set<String> = ["total", "subtotal", "tax", "vat", "cash", "change", "receipt", "invoice", "qty", "amount", "card", "paid", "balance"]
+            var words = 0, amounts = 0, hits = Set<String>()
+            for line in lines {
+                for raw in line.split(whereSeparator: { $0 == " " || $0 == ":" || $0 == "\t" }) {
+                    words += 1
+                    let word = raw.lowercased().trimmingCharacters(in: .punctuationCharacters)
+                    if terms.contains(word) { hits.insert(word) }
+                    if Self.looksLikeAmount(word) { amounts += 1 }
+                }
+            }
+            self.init(words: words, amounts: amounts, receiptTerms: hits.count)
+        }
+
+        /// 12.50, 1,299.00, $4.99, Rs.350.00
+        static func looksLikeAmount(_ word: String) -> Bool {
+            guard let dot = word.lastIndex(where: { $0 == "." || $0 == "," }) else { return false }
+            let cents = word[word.index(after: dot)...]
+            return cents.count == 2 && cents.allSatisfy(\.isNumber) && word[..<dot].contains(where: \.isNumber)
+        }
+    }
+
+    // Identifiers from VNClassifyImageRequest's taxonomy. A test on macOS checks that each one really exists.
+    public static let documentLabels: Set<String> = ["document", "printed_page", "handwriting", "book", "newspaper", "whiteboard", "chart", "diagram"]
+    public static let receiptLabels: Set<String> = ["receipt"]
+    public static let foodLabels: Set<String> = ["food", "drink", "dessert", "fruit", "vegetable"]
+    public static let petLabels: Set<String> = ["cat", "dog", "hamster", "rabbit", "parrot"]
+    public static let peopleLabels: Set<String> = ["people", "adult", "child", "baby", "crowd"]
+    public static let travelLabels: Set<String> = ["castle", "monument", "tower", "bridge", "cityscape", "airplane", "airport", "luggage", "ruins", "lighthouse", "skyscraper", "train_station", "statue"]
+    public static let natureLabels: Set<String> = ["mountain", "beach", "ocean", "forest", "flower", "waterfall", "lake", "river", "sunset_sunrise", "desert", "tree", "plant", "sky", "cliff", "jungle", "grass"]
+
+    public static var allLabels: Set<String> {
+        documentLabels.union(receiptLabels).union(foodLabels).union(petLabels)
+            .union(peopleLabels).union(travelLabels).union(natureLabels)
+    }
+
+    private static func best(_ set: Set<String>, _ labels: [String: Float]) -> Float {
+        set.reduce(0) { max($0, labels[$1] ?? 0) }
+    }
+
+    /// Text recognition is the slowest step, so it runs only when it can change the answer.
+    public static func needsText(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int) -> Bool {
+        guard asset.kind == .image, !asset.isScreenshot else { return false }
+        if best(documentLabels.union(receiptLabels), labels) >= 0.3 { return true }
+        return asset.traits.contains(.savedFromElsewhere)
+    }
+
+    public static func classify(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int, text: TextSummary?) -> PhotoCategory {
+        if asset.isScreenshot { return .screenshot }
+        let paper = best(documentLabels, labels)
+        if let text {
+            if text.receiptTerms >= 2 && text.amounts >= 2 && (best(receiptLabels, labels) >= 0.3 || paper >= 0.3) { return .receipt }
+            if paper >= 0.4 && text.words >= 12 { return .document }
+            if asset.traits.contains(.savedFromElsewhere), (3...45).contains(text.words) { return .meme }
+        }
+        if best(receiptLabels, labels) >= 0.8 { return .receipt }
+        if paper >= 0.8 { return .document }
+
+        let people = max(best(peopleLabels, labels), faceCount > 0 ? 0.75 : 0)
+        let ranked: [(PhotoCategory, Float)] = [
+            (.pets, best(petLabels, labels)),
+            (.food, best(foodLabels, labels)),
+            (.people, people),
+            (.travel, best(travelLabels, labels)),
+            // Sky and grass turn up behind almost everything, so nature has to win clearly.
+            (.nature, best(natureLabels, labels) * 0.85),
+        ]
+        if let top = ranked.max(by: { $0.1 < $1.1 }), top.1 >= 0.5 { return top.0 }
+        return asset.traits.contains(.savedFromElsewhere) ? .downloaded : .other
+    }
+}

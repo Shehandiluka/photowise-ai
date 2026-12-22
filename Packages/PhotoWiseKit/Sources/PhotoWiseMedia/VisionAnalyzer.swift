@@ -1,0 +1,101 @@
+#if canImport(Vision)
+import CoreGraphics
+import Foundation
+import PhotoWiseCore
+import Vision
+
+extension LumaImage {
+    /// Draws an upright CGImage into an 8-bit grey buffer no larger than `maxEdge` on its long side.
+    public init?(_ image: CGImage, maxEdge: Int = 512) {
+        let scale = min(1, Double(maxEdge) / Double(max(image.width, image.height)))
+        let w = max(1, Int((Double(image.width) * scale).rounded())), h = max(1, Int((Double(image.height) * scale).rounded()))
+        var pixels = [UInt8](repeating: 0, count: w * h)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.interpolationQuality = .high
+            // Transparent PNGs are judged as they would look on white.
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return nil }
+        self.init(width: w, height: h, pixels: pixels)
+    }
+}
+
+/// On-device Vision requests. Nothing here touches the network.
+public enum VisionAnalyzer {
+    /// 768 normalised values. Pinned, because distances from different revisions are not comparable.
+    static let featurePrintRevision = VNGenerateImageFeaturePrintRequestRevision2
+
+    public static func featurePrint(_ image: CGImage) throws -> FeatureVector? {
+        let request = VNGenerateImageFeaturePrintRequest()
+        request.revision = featurePrintRevision
+        request.imageCropAndScaleOption = .scaleFill
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        guard let print = request.results?.first, print.elementType == .float else { return nil }
+        let floats = print.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self).prefix(print.elementCount)) }
+        return FeatureVector(floats)
+    }
+
+    /// The number of faces, and the best capture quality among them.
+    public static func faces(_ image: CGImage) throws -> (count: Int, quality: Double?) {
+        let request = VNDetectFaceCaptureQualityRequest()
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        let faces = request.results ?? []
+        return (faces.count, faces.compactMap(\.faceCaptureQuality).max().map(Double.init))
+    }
+
+    public static func labels(_ image: CGImage) throws -> [String: Float] {
+        let request = VNClassifyImageRequest()
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return Dictionary((request.results ?? []).filter { $0.confidence >= 0.1 }.map { ($0.identifier, $0.confidence) }, uniquingKeysWith: max)
+    }
+
+    public static func text(_ image: CGImage) throws -> CategoryRules.TextSummary {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .fast
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        return CategoryRules.TextSummary(lines: (request.results ?? []).compactMap { $0.topCandidates(1).first?.string })
+    }
+
+    /// Builds the full analysis for one preview. A Vision request that fails costs only its own result:
+    /// hashes and quality do not depend on it.
+    /// - Parameter isFullPreview: false when only a small preview was available, so sharpness cannot be judged.
+    public static func analyze(_ image: CGImage, asset: PhotoAssetRecord, isFullPreview: Bool, classify: Bool) throws -> ImageAnalysisRecord {
+        guard let luma = LumaImage(image) else { throw AnalysisFailure(.undecodable) }
+        var record = ImageAnalysisRecord(
+            assetIdentifier: asset.id, perceptualHash: PerceptualHash.dct(luma), differenceHash: PerceptualHash.difference(luma),
+            hashIsReliable: PerceptualHash.isInformative(luma)
+        )
+        record.featurePrint = try? featurePrint(image)
+        guard asset.kind == .image else { return record }
+        record.quality = QualityEngine.analyze(luma, pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, canJudgeSharpness: isFullPreview)
+        if asset.isScreenshot {
+            record.category = classify ? .screenshot : nil
+            return record
+        }
+        let faces = try? faces(image)
+        record.faceQuality = faces?.quality
+        if classify, let labels = try? labels(image) {
+            let count = faces?.count ?? 0
+            let text = CategoryRules.needsText(asset: asset, labels: labels, faceCount: count) ? try? text(image) : nil
+            record.category = CategoryRules.classify(asset: asset, labels: labels, faceCount: count, text: text)
+        }
+        return record
+    }
+
+    /// Whether this device can compute feature prints. Some simulators cannot.
+    public static func canComputeFeaturePrints() -> Bool {
+        let n = 64
+        let pixels = (0..<n * n).map { UInt8(($0 * 37) % 251) }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(),
+                                  bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return false }
+        return (try? featurePrint(image)) != nil
+    }
+}
+#endif
