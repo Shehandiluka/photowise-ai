@@ -8,6 +8,9 @@ import CSQLite
 public struct DatabaseError: Error, CustomStringConvertible, Sendable {
     public let message: String
     public let code: Int32
+    /// The file itself is damaged, as opposed to locked, unreadable for now, or out of space.
+    public var isCorruption: Bool { [11, 26].contains(code & 255) }
+    public var isDiskFull: Bool { code & 255 == 13 }
     public var description: String { "Database error \(code): \(message)" }
 }
 

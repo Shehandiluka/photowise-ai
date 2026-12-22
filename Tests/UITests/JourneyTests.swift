@@ -11,7 +11,7 @@ final class JourneyTests: XCTestCase {
         app.launchArguments = ["-resetForTesting"]
     }
 
-    private func shot(_ name: String) {
+    fileprivate func shot(_ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = name
         a.lifetime = .keepAlways

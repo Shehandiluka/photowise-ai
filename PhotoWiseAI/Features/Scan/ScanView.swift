@@ -33,7 +33,7 @@ struct ScanView: View {
         }
         Card {
             row("Found in your library", p.discovered)
-            row("Checked", p.analyzed)
+            row("Checked", p.analyzed).accessibilityElement(children: .combine).accessibilityIdentifier("scanChecked")
             row("Skipped", p.skipped)
             row("Left to check", p.remaining)
         }

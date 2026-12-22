@@ -94,7 +94,7 @@ struct GroupListView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { Toggle("Show reviewed", systemImage: "eye", isOn: $showReviewed) }
         .task(id: "\(model.revision)-\(showReviewed)") {
-            do { groups = try await model.index.reviewGroups(type, includeReviewed: showReviewed, limit: 1000) } catch { model.report(error) }
+            do { groups = try await model.index.reviewGroups(type, includeReviewed: showReviewed, limit: 20_000) } catch { model.report(error) }
         }
     }
 }

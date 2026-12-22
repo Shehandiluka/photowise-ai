@@ -29,6 +29,7 @@ struct SettingsView: View {
                 NavigationLink("Google Photos Assistant", value: Route.googlePhotos)
                 NavigationLink("Photo access", value: Route.permissions)
                 NavigationLink("Privacy", value: Route.privacy)
+                NavigationLink("Device check", value: Route.deviceCheck)
             }
 
             Section {

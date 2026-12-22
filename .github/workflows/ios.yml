@@ -12,7 +12,7 @@ concurrency: { group: photowise-app, cancel-in-progress: true }
 jobs:
   app:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest stable Xcode
@@ -52,14 +52,40 @@ jobs:
           set -o pipefail
           xcrun simctl ui "$SIM" appearance dark
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/JourneyTests/test2ClutterScreensInDarkModeWithLargeText -resultBundlePath dark.xcresult 2>&1 | tee dark.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Killed scan continues (400 more pictures)
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$SIM" appearance light
+          pip3 install --break-system-packages -q numpy pillow piexif
+          python3 Scripts/make_many_photos.py /tmp/many 400
+          xcrun simctl addmedia "$SIM" /tmp/many/*.JPG
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test1KilledScanContinuesWhereItStopped -resultBundlePath kill.xcresult 2>&1 | tee kill.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Device check and test photos
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test2DeviceCheckAndTestPhotos -resultBundlePath check.xcresult 2>&1 | tee check.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Refused access
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test3RefusedAccess -resultBundlePath refused.xcresult 2>&1 | tee refused.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Limited access
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test4LimitedAccess -resultBundlePath limited.xcresult 2>&1 | tee limited.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
       - name: Export screenshots
         if: always() && env.SIM != ''
         run: |
-          for r in ui dark integration; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
+          for r in ui dark integration kill check refused limited; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
           python3 - <<'PY'
           import json, os, shutil, re
           os.makedirs("screens", exist_ok=True)
-          for d in ("shots-ui", "shots-dark", "shots-integration"):
+          for d in ["shots-" + r for r in ("ui", "dark", "integration", "kill", "check", "refused", "limited")]:
               if not os.path.exists(d + "/manifest.json"): continue
               for t in json.load(open(d + "/manifest.json")):
                   for a in t["attachments"]:

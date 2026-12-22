@@ -107,7 +107,7 @@ struct DeletionView: View {
                 Card {
                     Text("What happens next").font(.headline)
                     Text("iOS asks you to confirm. The items then move to Recently Deleted in the Photos app, where you can usually recover them for 30 days. Their space is freed after that, or when you empty the album.")
-                    Text("With iCloud Photos on, they are also removed from your other Apple devices.").fontWeight(.semibold)
+                    Text("With iCloud Photos on, they are also removed from your other Apple devices. In an iCloud Shared Library, they disappear for everyone.").fontWeight(.semibold)
                 }
                 .font(.subheadline)
                 Button {
@@ -144,6 +144,7 @@ struct DeletionView: View {
 
     @ViewBuilder
     private func dropped(_ plan: DeletionPlan) -> some View {
+        if plan.inAlbums > 0 { Notice(symbol: "rectangle.stack", text: "\(plural(plan.inAlbums, "item is", "items are")) in an album you made. Other copies won’t take their place there.") }
         if !plan.missing.isEmpty { Notice(symbol: "questionmark.folder", text: "\(plural(plan.missing.count, "marked item")) already gone from your library.") }
         if !plan.notDeletable.isEmpty { Notice(symbol: "lock", text: "\(plural(plan.notDeletable.count, "item")) can’t be deleted here, usually because a computer synced them.") }
         if !plan.changed.isEmpty { Notice(symbol: "pencil", text: "\(plural(plan.changed.count, "item")) changed since the scan, so left out. Scan again to include them.") }
@@ -160,7 +161,7 @@ struct DeletionView: View {
                 phase = .done(report, freeBefore: before, freeAfter: DeviceStorage.available)
             } catch DeletionError.cancelledByUser {
                 phase = .ready(plan)
-            } catch DeletionError.warningsNotAcknowledged {
+            } catch let e as DeletionError where e == .warningsNotAcknowledged || e == .planChanged {
                 // Something about the photos changed while this sheet was open, so show the plan again.
                 await check()
             } catch {

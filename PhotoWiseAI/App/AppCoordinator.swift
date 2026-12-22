@@ -16,6 +16,7 @@ enum Route: Hashable {
     case googlePhotos
     case privacy
     case permissions
+    case deviceCheck
 }
 
 @MainActor @Observable
@@ -91,6 +92,7 @@ struct MainTabs: View {
         case .googlePhotos: GooglePhotosView()
         case .privacy: PrivacyView()
         case .permissions: PermissionsView()
+        case .deviceCheck: DeviceCheckView()
         }
     }
 }

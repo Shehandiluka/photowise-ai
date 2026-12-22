@@ -135,7 +135,7 @@ public actor PhotoIndex {
         }
     }
 
-    private static func sameInstant(_ a: Date?, _ b: Date?) -> Bool {
+    static func sameInstant(_ a: Date?, _ b: Date?) -> Bool {
         switch (a, b) {
         case (nil, nil): return true
         case let (a?, b?): return abs(a.timeIntervalSince(b)) < 0.001
@@ -148,6 +148,8 @@ public actor PhotoIndex {
         try db.transaction {
             for a in assets {
                 try db.run("DELETE FROM analysis WHERE asset_id=?", [.text(a.id)])
+                // A mark was made on the old picture, so it does not carry over to the new one.
+                try db.run("DELETE FROM decisions WHERE asset_id=?", [.text(a.id)])
                 try db.run("""
                 INSERT INTO assets(id,kind,created,modified,width,height,duration,size,size_exact,favorite,hidden,traits,burst,cloud_only,status,skip_reason,analyzed_at,seen)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,NULL,NULL,?)
@@ -200,6 +202,11 @@ public actor PhotoIndex {
     /// Puts skipped assets back in the queue, plus any analysed by an older algorithm version.
     public func requeueSkippedAndStale() throws {
         try db.run("UPDATE assets SET status=0,skip_reason=NULL WHERE status=2 OR id IN (SELECT asset_id FROM analysis WHERE version<>?)", [SQLValue(ImageAnalysisRecord.currentVersion)])
+    }
+
+    /// Items analysed while Vision was unavailable, for example in the background, get another turn.
+    public func requeueMissingFeaturePrints() throws {
+        try db.run("UPDATE assets SET status=0 WHERE status=1 AND (traits & 1)=0 AND id IN (SELECT asset_id FROM analysis WHERE feature IS NULL)")
     }
 
     // MARK: Analysis
@@ -299,6 +306,13 @@ public actor PhotoIndex {
                                        confidence: confidence, recommendedKeepIdentifier: keep, reasons: reasons)
             group.id = id
             return ReviewGroup(group: group, items: items)
+        }
+    }
+
+    /// How many groups of these types still wait for a decision.
+    public func waitingGroupCount(_ types: [GroupType]) throws -> Int {
+        try types.reduce(0) { sum, type in
+            sum + (try db.query("SELECT COUNT(*) FROM groups WHERE type=? AND id NOT IN (SELECT group_id FROM reviewed_groups)", [.text(type.rawValue)]) { $0.int(0) }.first ?? 0)
         }
     }
 

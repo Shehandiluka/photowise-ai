@@ -7,11 +7,14 @@ final class ReviewQueue {
     private(set) var groups: [ReviewGroup] = []
     private(set) var position = 0
     private(set) var isLoaded = false
+    private static let page = 500
+    @ObservationIgnored private var types: [GroupType] = []
     var current: ReviewGroup? { groups.indices.contains(position) ? groups[position] : nil }
 
     func load(_ types: [GroupType], startAt: String?, from index: PhotoIndex) async throws {
         guard !isLoaded else { return }
-        for type in types { groups += try await index.reviewGroups(type, limit: 1000) }
+        self.types = types
+        for type in types { groups += try await index.reviewGroups(type, limit: Self.page) }
         if let startAt {
             if let i = groups.firstIndex(where: { $0.id == startAt }) {
                 position = i
@@ -34,6 +37,16 @@ final class ReviewQueue {
         }
         groups = kept
         position = kept.firstIndex { $0.id == id } ?? min(position, kept.count)
+    }
+
+    /// Fetches the next page once this one is used up. Reviewed groups no longer match the query, skipped ones are filtered here.
+    func loadMoreIfNeeded(from index: PhotoIndex) async throws {
+        guard isLoaded, current == nil else { return }
+        let seen = Set(groups.map(\.id))
+        for type in types {
+            let fresh = try await index.reviewGroups(type, limit: Self.page + seen.count).filter { !seen.contains($0.id) }
+            if !fresh.isEmpty { groups += fresh.prefix(Self.page); return }
+        }
     }
 
     func next() { position = min(position + 1, groups.count) }
@@ -75,6 +88,9 @@ struct ReviewView: View {
         }
         .onChange(of: model.revision) {
             Task { do { try await queue.reconcile(with: model.index) } catch { model.report(error) } }
+        }
+        .onChange(of: queue.position) {
+            Task { do { try await queue.loadMoreIfNeeded(from: model.index) } catch { model.report(error) } }
         }
         .fullScreenCover(item: $comparing) { CompareView(group: $0) }
     }

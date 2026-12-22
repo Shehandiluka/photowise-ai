@@ -6,11 +6,15 @@ import UIKit
 
 /// Fetches a small preview, never the original, and hands it to the on-device analysis.
 struct PhotoKitAnalyzer: AssetAnalyzer {
+    /// Set only by Device check.
+    var timings: StageTimings?
+
     private static let previewEdge: CGFloat = 512
 
     func analyze(_ record: PhotoAssetRecord, classify: Bool) async throws -> (record: ImageAnalysisRecord, isCloudOnly: Bool?) {
         guard let asset = PhotoKitLibrary.fetch([record.id])[record.id] else { throw AnalysisFailure(.missing) }
         var cloudOnly: Bool?
+        let started = ContinuousClock.now
         var preview = try await PreviewRequest.image(for: asset, edge: Self.previewEdge, mode: .highQualityFormat)
         if preview.image == nil, preview.isInCloud {
             // The original is in iCloud. A small local preview may still exist, good enough for matching but not for sharpness.
@@ -18,6 +22,8 @@ struct PhotoKitAnalyzer: AssetAnalyzer {
             preview = try await PreviewRequest.image(for: asset, edge: 256, mode: .fastFormat)
         }
         guard let image = preview.image else { throw AnalysisFailure(preview.isInCloud || cloudOnly == true ? .cloudOnly : .undecodable) }
+        let loaded = ContinuousClock.now
+        defer { timings?.add(preview: loaded - started, analysis: ContinuousClock.now - loaded) }
         let wanted = min(Self.previewEdge, CGFloat(max(record.pixelWidth, record.pixelHeight)))
         let result = try await BlockingWork.run {
             guard let upright = image.uprightCGImage else { throw AnalysisFailure(.undecodable) }
@@ -26,6 +32,8 @@ struct PhotoKitAnalyzer: AssetAnalyzer {
         }
         return (result, cloudOnly)
     }
+
+    func producesFeaturePrints() async -> Bool { (try? await BlockingWork.run { VisionAnalyzer.hasWorkingFeaturePrints }) ?? false }
 
     func contentHash(of record: PhotoAssetRecord) async throws -> String? {
         guard let asset = PhotoKitLibrary.fetch([record.id])[record.id] else { return nil }
@@ -36,17 +44,38 @@ struct PhotoKitAnalyzer: AssetAnalyzer {
         for resource in resources {
             try Task.checkCancellation()
             digest.update(Data("\(resource.type.rawValue)|".utf8))
-            guard await Self.read(resource, into: digest) else { return nil }
+            guard try await Self.read(resource, into: digest) else { return nil }
         }
         return digest.finalize()
     }
 
-    private static func read(_ resource: PHAssetResource, into digest: DigestBox) async -> Bool {
+    /// Streams one file. Stopping the scan stops the read, so a 4 GB video cannot hold it up.
+    private static func read(_ resource: PHAssetResource, into digest: DigestBox) async throws -> Bool {
         let options = PHAssetResourceRequestOptions()
         options.isNetworkAccessAllowed = false
-        return await withCheckedContinuation { continuation in
-            PHAssetResourceManager.default().requestData(for: resource, options: options) { digest.update($0) } completionHandler: { continuation.resume(returning: $0 == nil) }
-        }
+        let request = RequestBox()
+        let ok = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let id = PHAssetResourceManager.default().requestData(for: resource, options: options) { digest.update($0) } completionHandler: { continuation.resume(returning: $0 == nil) }
+                request.started(id)
+            }
+        } onCancel: { request.cancel() }
+        try Task.checkCancellation()
+        return ok
+    }
+}
+
+private final class RequestBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var id: PHAssetResourceDataRequestID?
+    private var isCancelled = false
+    func started(_ id: PHAssetResourceDataRequestID) {
+        let stop = lock.withLock { self.id = id; return isCancelled }
+        if stop { PHAssetResourceManager.default().cancelDataRequest(id) }
+    }
+    func cancel() {
+        let id = lock.withLock { isCancelled = true; return self.id }
+        if let id { PHAssetResourceManager.default().cancelDataRequest(id) }
     }
 }
 

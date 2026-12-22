@@ -121,6 +121,8 @@ final class SyntheticAnalyzer: AssetAnalyzer, @unchecked Sendable {
     let scene: @Sendable (PhotoAssetRecord) throws -> (image: LumaImage, feature: FeatureVector?)
     let bytes: @Sendable (PhotoAssetRecord) -> String?
     let delay: UInt64
+    var makesPrints = false
+    func producesFeaturePrints() async -> Bool { makesPrints }
     private let lock = NSLock()
     private var active = 0
     private(set) var peak = 0

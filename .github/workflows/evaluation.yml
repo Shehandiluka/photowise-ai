@@ -1,0 +1,24 @@
+# Measures duplicate and category accuracy with Apple's real Vision models. Started by hand, or when its own files change.
+name: Evaluation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["Scripts/fetch_eval_data.py", "Packages/PhotoWiseKit/Tests/PhotoWiseMediaTests/EvaluationDump.swift", ".github/workflows/evaluation.yml"]
+permissions: { contents: write }
+concurrency: { group: photowise-evaluation, cancel-in-progress: true }
+jobs:
+  dump:
+    runs-on: macos-15
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --break-system-packages -q pillow && python3 Scripts/fetch_eval_data.py /tmp/eval
+      - name: Analyse
+        working-directory: Packages/PhotoWiseKit
+        env: { PHOTOWISE_DATASET: /tmp/eval, PHOTOWISE_DUMP: /tmp/dump }
+        run: mkdir -p /tmp/dump; set -o pipefail; swift test -c release -Xswiftc -enable-testing --filter EvaluationDump 2>&1 | grep -E "error|EVAL|Executed"
+      - name: Keep the fingerprints on the eval-data branch
+        run: |
+          cd /tmp/dump && gzip -9 pairs.tsv && cp /tmp/eval/counts.json . && git init -q -b eval-data && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Evaluation run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" eval-data

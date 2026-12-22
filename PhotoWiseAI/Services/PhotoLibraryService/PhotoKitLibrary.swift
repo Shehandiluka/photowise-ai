@@ -104,6 +104,12 @@ struct PhotoKitLibrary: AssetLibrary {
         return Self.fetch(ids).mapValues(Self.record)
     }
 
+    func countInUserAlbums(_ ids: [String]) async -> Int {
+        // One query per item, so very large selections are left uncounted rather than made slow.
+        guard ids.count <= 500 else { return 0 }
+        return Self.fetch(ids).values.filter { PHAssetCollection.fetchAssetCollectionsContaining($0, with: .album, options: nil).count > 0 }.count
+    }
+
     func delete(_ ids: [String]) async throws {
         let assets = Array(Self.fetch(ids).values)
         guard !assets.isEmpty else { return }

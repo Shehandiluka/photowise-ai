@@ -9,7 +9,7 @@ import UIKit
 @MainActor @Observable
 final class AppModel {
     let settings: AppSettings
-    @ObservationIgnored let environment: AppEnvironment
+    @ObservationIgnored private(set) var environment: AppEnvironment
     var index: PhotoIndex { environment.index }
 
     private(set) var access: LibraryAccess = .notDetermined
@@ -39,6 +39,7 @@ final class AppModel {
     @ObservationIgnored private var backgroundID = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored private var resumeWhenActive = false
     @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var changedDuringScan = false
 
     init(environment: AppEnvironment, settings: AppSettings) {
         self.environment = environment
@@ -46,6 +47,7 @@ final class AppModel {
         access = PhotoKitLibrary.currentAccess()
     }
 
+    var canRunDeviceCheck: Bool { access.canRead && scanTask == nil }
     var hasScanned: Bool { stats.analyzed + stats.skipped > 0 }
     var selectedBytes: Int64 { selectedAssets.reduce(0) { $0 + $1.fileSize } }
 
@@ -54,14 +56,23 @@ final class AppModel {
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
+        var wasInterrupted = false
         do {
-            try await index.markInterruptedSessions()
+            wasInterrupted = try await index.markInterruptedSessions()
             selection = Set(try await index.decisions(.selectedForDeletion).map(\.assetIdentifier))
         } catch { report(error) }
         await refresh()
         hasLoaded = true
         observeLibrary()
+        catchUp(wasInterrupted: wasInterrupted)
         canFindSimilar = (try? await BlockingWork.run { VisionSupport.canFindSimilar }) ?? false
+    }
+
+    /// Carries on with a scan that was cut off, and looks for new photos when the last look is over an hour old.
+    private func catchUp(wasInterrupted: Bool) {
+        guard hasScanned, access.canRead, !isScanning, UIApplication.shared.applicationState != .background else { return }
+        let age = lastSession.map { Date().timeIntervalSince($0.completionDate ?? $0.startDate) } ?? .infinity
+        if (wasInterrupted && stats.pending > 0) || age > 3600 { startScan(retrySkipped: false) }
     }
 
     func refreshAccess() {
@@ -84,7 +95,10 @@ final class AppModel {
         changeTask?.cancel()
         changeTask = Task {
             try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled, !isScanning, hasScanned, UIApplication.shared.applicationState == .active else { return }
+            guard !Task.isCancelled else { return }
+            // A scan reads a snapshot, so whatever changes meanwhile needs another look afterwards.
+            if isScanning { changedDuringScan = true; return }
+            guard hasScanned, UIApplication.shared.applicationState == .active else { return }
             startScan(retrySkipped: false)
         }
     }
@@ -95,6 +109,8 @@ final class AppModel {
             years = try await index.countsByYear()
             categories = try await index.categoryTotals()
             lastSession = try await index.latestSession()
+            // The index drops the mark of a photo that has changed, so it has the last word.
+            selection = Set(try await index.decisions(.selectedForDeletion).map(\.assetIdentifier))
             selectedAssets = try await index.assets(selection.sorted())
             let known = Set(selectedAssets.map(\.id))
             if known != selection {
@@ -124,6 +140,8 @@ final class AppModel {
                 Log.scan.info("Scan finished, whole library: \(self.lastSummary?.coversWholeLibrary ?? false)")
             } catch is CancellationError {
                 scanMessage = resumeWhenActive ? nil : "Scan stopped. Everything finished so far is saved."
+            } catch ScanError.libraryLooksEmpty {
+                scanMessage = "Photos returned an empty library, so nothing was changed. Try again in a moment. If it really is empty, erase the index in Settings."
             } catch ScanError.noAccess {
                 scanMessage = "PhotoWise can’t see your photos. Check access in Settings."
             } catch {
@@ -135,6 +153,10 @@ final class AppModel {
             progress = nil
             endBackgroundTime()
             await refresh()
+            if changedDuringScan {
+                changedDuringScan = false
+                libraryChanged()
+            }
         }
     }
 
@@ -160,6 +182,8 @@ final class AppModel {
 
     /// Runs one scan to the end, for the background task.
     func scanInBackground() async {
+        // Before the first unlock after a restart the saved index can't be read, so there is nothing useful to do.
+        guard !environment.isTemporary else { return }
         await start()
         guard access.canRead, scanTask == nil else { return }
         startScan(retrySkipped: false)
@@ -167,7 +191,8 @@ final class AppModel {
     }
 
     func enteredBackground() {
-        guard isScanning, backgroundID == .invalid else { return }
+        // A paused scan just sleeps with the app and is still paused afterwards.
+        guard isScanning, progress?.isPaused != true, !isPausing, backgroundID == .invalid else { return }
         backgroundID = UIApplication.shared.beginBackgroundTask(withName: "Finish scan batch") { [weak self] in
             Task { @MainActor in
                 self?.resumeWhenActive = true
@@ -180,7 +205,14 @@ final class AppModel {
     func becameActive() {
         endBackgroundTime()
         refreshAccess()
+        if environment.isTemporary {
+            environment = .live()
+            hasStarted = false
+            Task { await start() }
+            return
+        }
         guard hasStarted else { return }
+        if !resumeWhenActive { catchUp(wasInterrupted: false) }
         if resumeWhenActive {
             resumeWhenActive = false
             Task {
@@ -253,6 +285,10 @@ final class AppModel {
 
     func report(_ error: Error) {
         Log.app.error("\(String(describing: error), privacy: .public)")
-        scanMessage = "Something went wrong: \(error.localizedDescription)"
+        if (error as? DatabaseError)?.isDiskFull == true {
+            scanMessage = "This iPhone is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept."
+        } else {
+            scanMessage = "Something went wrong: \(error.localizedDescription)"
+        }
     }
 }

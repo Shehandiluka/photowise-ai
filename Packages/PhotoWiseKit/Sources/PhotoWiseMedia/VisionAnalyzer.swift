@@ -102,14 +102,25 @@ public enum VisionAnalyzer {
         return record
     }
 
-    /// Whether the feature-print model works here, checked once per launch. Some simulators return the same vector for
+    /// Whether the feature-print model works here, checked before first use. Some simulators return the same vector for
     /// every image instead of failing, which would make unrelated photos look like perfect matches. So two very
     /// different pictures must also come out different.
-    public static let hasWorkingFeaturePrints: Bool = {
+    /// A "no" is not remembered, because iOS may refuse Vision only while the app is in the background.
+    public static var hasWorkingFeaturePrints: Bool {
+        probeLock.withLock {
+            if !probePassed { probePassed = runProbe() }
+            return probePassed
+        }
+    }
+
+    private static let probeLock = NSLock()
+    nonisolated(unsafe) private static var probePassed = false
+
+    private static func runProbe() -> Bool {
         guard let a = probe({ x, y in UInt8((x * 7 + y * 3) % 256) }), let b = probe({ x, y in (x / 24 + y / 24) % 2 == 0 ? 20 : 235 }),
               let first = try? featurePrint(a), let second = try? featurePrint(b) else { return false }
         return first.distance(to: second) > 0.1
-    }()
+    }
 
     private static func probe(_ value: (Int, Int) -> UInt8) -> CGImage? {
         let n = 240

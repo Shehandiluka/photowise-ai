@@ -324,6 +324,14 @@ final class DeletionTests: XCTestCase {
         XCTAssertTrue(log.isEmpty)
     }
 
+    func testReviewCountMatchesWhatWaits() async throws {
+        let (_, index, _) = try await setup(["a", "b", "c", "d"].map { makeAsset($0) }, groups: [exact(["a", "b"]), exact(["c", "d"])])
+        let before = try await index.waitingGroupCount([.exact, .near])
+        try await index.markReviewed(exact(["a", "b"]).id)
+        let after = try await index.waitingGroupCount([.exact, .near])
+        XCTAssertEqual([before, after], [2, 1])
+    }
+
     func testRevalidationDropsMissingLockedAndChangedAssets() async throws {
         let (lib, _, m) = try await setup(["ok", "gone", "locked", "cropped"].map { makeAsset($0) })
         await lib.set { l in

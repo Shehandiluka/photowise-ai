@@ -17,6 +17,12 @@ public protocol AssetLibrary: Sendable {
     func existing(_ ids: [String]) async -> [String: PhotoAssetRecord]
     /// Asks the system to delete. Returns only once the request has been carried out or refused.
     func delete(_ ids: [String]) async throws
+    /// How many of these are in an album the user created.
+    func countInUserAlbums(_ ids: [String]) async -> Int
+}
+
+extension AssetLibrary {
+    public func countInUserAlbums(_ ids: [String]) async -> Int { 0 }
 }
 
 public protocol AssetAnalyzer: Sendable {
@@ -24,6 +30,12 @@ public protocol AssetAnalyzer: Sendable {
     func analyze(_ asset: PhotoAssetRecord, classify: Bool) async throws -> (record: ImageAnalysisRecord, isCloudOnly: Bool?)
     /// A digest of the original file bytes, or nil if they are not on this device. Must never download.
     func contentHash(of asset: PhotoAssetRecord) async throws -> String?
+    /// Whether feature prints can be made right now. When true, items that lack one are analysed again.
+    func producesFeaturePrints() async -> Bool
+}
+
+extension AssetAnalyzer {
+    public func producesFeaturePrints() async -> Bool { false }
 }
 
 public struct AnalysisFailure: Error, Sendable {
@@ -87,6 +99,8 @@ public struct ScanSummary: Sendable, Equatable {
 public enum ScanError: Error, Sendable, Equatable {
     case alreadyRunning
     case noAccess(LibraryAccess)
+    /// Full access, a filled index, and yet Photos lists nothing. Treated as a fault, not as an empty library.
+    case libraryLooksEmpty
 }
 
 public struct ScanOptions: Sendable {
@@ -200,8 +214,12 @@ public actor ScanEngine {
             p.discovered = await discovered.add(batch.count)
             report(p)
         }
+        if await discovered.value == 0, access == .full, try await index.stats(policy: options.policy).totalAssets > 0 { throw ScanError.libraryLooksEmpty }
         try await index.pruneUnseen(pass: pass)
-        if options.retrySkipped { try await index.requeueSkippedAndStale() }
+        if options.retrySkipped {
+            try await index.requeueSkippedAndStale()
+            if await analyzer.producesFeaturePrints() { try await index.requeueMissingFeaturePrints() }
+        }
 
         // 2. Analyse whatever is pending, a bounded number at a time.
         progress.stage = .analyzing

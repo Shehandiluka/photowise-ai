@@ -18,6 +18,8 @@ public struct DeletionPlan: Sendable, Equatable {
     public var notDeletable: [String]
     /// Edited or otherwise changed since they were selected and analysed.
     public var changed: [String]
+    /// How many are in an album the user made. Deleting a copy takes it out of that album too.
+    public var inAlbums: Int = 0
 
     public var totalBytes: Int64 { assets.reduce(0) { $0 + $1.fileSize } }
     public var sizesAreExact: Bool { assets.allSatisfy(\.isFileSizeExact) }
@@ -41,6 +43,8 @@ public enum DeletionError: Error, Sendable, Equatable {
     case nothingSelected
     case confirmationMismatch
     case warningsNotAcknowledged
+    /// Something in the plan was edited or locked after the user saw it. Nothing was deleted.
+    case planChanged
     case noAccess
     /// The user tapped Don't Allow in the system dialog. Not a failure.
     case cancelledByUser
@@ -76,7 +80,9 @@ public actor DeletionManager {
             guard let current = live[id] else { missing.append(id); continue }
             guard current.canDelete else { locked.append(id); continue }
             guard var known = try await index.asset(id) else { missing.append(id); continue }
-            if known.pixelWidth != current.pixelWidth || known.pixelHeight != current.pixelHeight { changed.append(id); continue }
+            // Any modification since the scan counts: an edited copy is no longer a copy, whatever its size.
+            if known.pixelWidth != current.pixelWidth || known.pixelHeight != current.pixelHeight
+                || !PhotoIndex.sameInstant(known.modificationDate, current.modificationDate) { changed.append(id); continue }
             known.isFavorite = current.isFavorite
             known.isHidden = current.isHidden
             assets.append(known)
@@ -90,7 +96,9 @@ public actor DeletionManager {
         let selected = Set(assets.map(\.id))
         let emptied = try await index.duplicateGroups(containing: selected).filter { Set($0).isSubset(of: selected) }.count
         if emptied > 0 { warnings.append(.lastCopies(emptied)) }
-        return DeletionPlan(assets: assets, warnings: warnings, missing: missing, notDeletable: locked, changed: changed)
+        var plan = DeletionPlan(assets: assets, warnings: warnings, missing: missing, notDeletable: locked, changed: changed)
+        plan.inAlbums = await library.countInUserAlbums(assets.map(\.id))
+        return plan
     }
 
     /// Deletes exactly what was confirmed, then checks with the library what actually happened.
@@ -100,10 +108,11 @@ public actor DeletionManager {
         // Re-planning catches a photo favourited, or a permission removed, while the sheet was open.
         let fresh = try await self.plan(for: confirmation.identifiers)
         guard Set(fresh.warnings).isSubset(of: confirmation.acknowledged) else { throw DeletionError.warningsNotAcknowledged }
+        guard fresh.changed.isEmpty, fresh.notDeletable.isEmpty else { throw DeletionError.planChanged }
         let ids = fresh.assets.map(\.id)
         guard !ids.isEmpty else {
             try await index.removeAssets(fresh.missing)
-            return DeletionReport(deleted: [], deletedBytes: 0, failed: fresh.notDeletable + fresh.changed, alreadyMissing: fresh.missing, systemMessage: nil)
+            return DeletionReport(deleted: [], deletedBytes: 0, failed: [], alreadyMissing: fresh.missing, systemMessage: nil)
         }
 
         var message: String?
@@ -119,7 +128,8 @@ public actor DeletionManager {
         let remaining = await library.existing(ids)
         let accessible = await library.access().canRead
         let deleted = accessible ? fresh.assets.filter { remaining[$0.id] == nil } : []
-        let failed = ids.filter { id in !deleted.contains { $0.id == id } } + fresh.notDeletable + fresh.changed
+        let gone = Set(deleted.map(\.id))
+        let failed = ids.filter { !gone.contains($0) }
         let bytes = deleted.reduce(0) { $0 + $1.fileSize }
         if !deleted.isEmpty || !failed.isEmpty {
             try await index.logDeletion(deleted: deleted.count, failed: failed.count, bytes: bytes)
