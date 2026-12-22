@@ -38,15 +38,17 @@ public enum CategoryRules {
     // Identifiers from VNClassifyImageRequest's taxonomy. A test on macOS checks that each one really exists.
     public static let documentLabels: Set<String> = ["document", "printed_page", "handwriting", "book", "newspaper", "whiteboard", "chart", "diagram"]
     public static let receiptLabels: Set<String> = ["receipt"]
-    public static let foodLabels: Set<String> = ["food", "drink", "dessert", "fruit", "vegetable"]
-    public static let petLabels: Set<String> = ["cat", "dog", "hamster", "rabbit", "parrot"]
+    public static let foodLabels: Set<String> = ["food", "drink", "dessert", "fruit", "vegetable", "baked_goods", "bread", "soup", "meat", "seafood", "salad", "cake"]
+    public static let petLabels: Set<String> = ["cat", "adult_cat", "kitten", "feline", "dog", "canine", "hound", "hamster", "rabbit", "parrot", "parakeet"]
     public static let peopleLabels: Set<String> = ["people", "adult", "child", "baby", "crowd"]
     public static let travelLabels: Set<String> = ["castle", "monument", "tower", "bridge", "cityscape", "airplane", "airport", "luggage", "ruins", "lighthouse", "skyscraper", "train_station", "statue"]
-    public static let natureLabels: Set<String> = ["mountain", "beach", "ocean", "forest", "flower", "waterfall", "lake", "river", "sunset_sunrise", "desert", "tree", "plant", "sky", "cliff", "jungle", "grass"]
+    /// Weaker hints of a sight worth travelling for. A building may just as well be home.
+    public static let buildingLabels: Set<String> = ["building", "arch", "dome", "clock_tower", "aircraft"]
+    public static let natureLabels: Set<String> = ["mountain", "beach", "ocean", "forest", "flower", "waterfall", "lake", "river", "sunset_sunrise", "desert", "tree", "plant", "cliff", "jungle", "foliage", "hill", "water_body", "canyon", "snow"]
 
     public static var allLabels: Set<String> {
         documentLabels.union(receiptLabels).union(foodLabels).union(petLabels)
-            .union(peopleLabels).union(travelLabels).union(natureLabels)
+            .union(peopleLabels).union(travelLabels).union(buildingLabels).union(natureLabels)
     }
 
     private static func best(_ set: Set<String>, _ labels: [String: Float]) -> Float {
@@ -56,31 +58,30 @@ public enum CategoryRules {
     /// Text recognition is the slowest step, so it runs only when it can change the answer.
     public static func needsText(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int) -> Bool {
         guard asset.kind == .image, !asset.isScreenshot else { return false }
-        if best(documentLabels.union(receiptLabels), labels) >= 0.3 { return true }
+        if best(documentLabels.union(receiptLabels), labels) >= 0.1 || (labels["screenshot"] ?? 0) >= 0.1 { return true }
         return asset.traits.contains(.savedFromElsewhere)
     }
 
     public static func classify(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int, text: TextSummary?) -> PhotoCategory {
         if asset.isScreenshot { return .screenshot }
-        let paper = best(documentLabels, labels)
+        // Weights and the 0.3 floor were chosen on half of the evaluation pictures and checked on the other half.
+        // See DUPLICATE_DETECTION_ACCURACY_REPORT.md.
+        let paper = best(documentLabels, labels), receipt = best(receiptLabels, labels)
         if let text {
-            if text.receiptTerms >= 2 && text.amounts >= 2 && (best(receiptLabels, labels) >= 0.3 || paper >= 0.3) { return .receipt }
-            if paper >= 0.4 && text.words >= 12 { return .document }
-            if asset.traits.contains(.savedFromElsewhere), (3...45).contains(text.words), text.receiptTerms < 2 { return .meme }
+            if text.receiptTerms >= 2 && text.amounts >= 2 { return .receipt }
+            if receipt >= 0.5 && text.amounts >= 1 { return .receipt }
+            if asset.traits.contains(.savedFromElsewhere), paper < 0.3, (3...45).contains(text.words), text.receiptTerms < 2 { return .meme }
         }
-        if best(receiptLabels, labels) >= 0.8 { return .receipt }
-        if paper >= 0.8 { return .document }
-
-        let people = max(best(peopleLabels, labels), faceCount > 0 ? 0.75 : 0)
         let ranked: [(PhotoCategory, Float)] = [
-            (.pets, best(petLabels, labels)),
+            (.pets, best(petLabels, labels) * 1.1),
             (.food, best(foodLabels, labels)),
-            (.people, people),
-            (.travel, best(travelLabels, labels)),
-            // Sky and grass turn up behind almost everything, so nature has to win clearly.
-            (.nature, best(natureLabels, labels) * 0.85),
+            (.people, max(best(peopleLabels, labels), faceCount > 0 ? 0.75 : 0)),
+            (.travel, max(best(travelLabels, labels), best(buildingLabels, labels) * 0.6)),
+            // Plants turn up behind almost everything, and a car on a road is not nature.
+            (.nature, (labels["automobile"] ?? 0) >= 0.4 ? 0 : best(natureLabels, labels) * 0.8),
+            (.document, (text?.words ?? 0) >= 8 || paper >= 0.7 ? paper : paper * 0.7),
         ]
-        if let top = ranked.max(by: { $0.1 < $1.1 }), top.1 >= 0.5 { return top.0 }
+        if let top = ranked.max(by: { $0.1 < $1.1 }), top.1 >= 0.3 { return top.0 }
         return asset.traits.contains(.savedFromElsewhere) ? .downloaded : .other
     }
 }

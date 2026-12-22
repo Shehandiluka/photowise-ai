@@ -368,7 +368,8 @@ public actor PhotoIndex {
             try db.run("DELETE FROM groups")
             for g in groups {
                 var savings: Int64 = 0
-                for a in try assets(g.assetIdentifiers) where a.id != g.recommendedKeepIdentifier && policy.protections(for: a, now: now).isEmpty { savings += a.fileSize }
+                // Only groups PhotoWise is sure of count towards a promise of space.
+                if g.level >= .high { for a in try assets(g.assetIdentifiers) where a.id != g.recommendedKeepIdentifier && policy.protections(for: a, now: now).isEmpty { savings += a.fileSize } }
                 try db.run("INSERT INTO groups(id,type,confidence,keep_id,reasons,savings,level,kind) VALUES(?,?,?,?,?,?,?,?)",
                            [.text(g.id), .text(g.type.rawValue), .real(g.confidence), SQLValue(g.recommendedKeepIdentifier), .text(g.reasons.joined(separator: "\n")), .int(savings), SQLValue(g.level.rawValue), SQLValue(g.kind.rawValue)])
                 for (i, m) in g.members.enumerated() {
@@ -528,7 +529,7 @@ public actor PhotoIndex {
         }
         let extras = try db.query("""
         SELECT DISTINCT \(Self.assetColumns) FROM group_members m JOIN groups g ON g.id=m.group_id JOIN assets a ON a.id=m.asset_id
-        WHERE g.type IN ('exact','near') AND g.keep_id IS NOT NULL AND a.id<>g.keep_id AND g.id NOT IN (SELECT group_id FROM reviewed_groups)
+        WHERE g.type IN ('exact','near') AND g.level>=3 AND g.keep_id IS NOT NULL AND a.id<>g.keep_id AND g.id NOT IN (SELECT group_id FROM reviewed_groups)
         """, [], Self.asset).filter { policy.protections(for: $0, now: now).isEmpty }
         s.extraCopies = extras.count
         s.potentialSavings = extras.reduce(0) { $0 + $1.fileSize }

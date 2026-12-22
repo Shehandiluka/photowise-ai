@@ -111,6 +111,10 @@ public enum GroupingEngine {
     static func nearLevel(_ a: GroupingRow, _ b: GroupingRow) -> MatchConfidence {
         guard isDetailed(a), isDetailed(b), let pa = a.analysis.perceptualHash, let pb = b.analysis.perceptualHash else { return .possible }
         let look = a.analysis.featurePrint.flatMap { x in b.analysis.featurePrint.map { x.distance(to: $0) } }
+        // Two files of the same dimensions but clearly different size may be two shots sent through the same chat, one
+        // after the other. Hashes alone cannot rule that out, as the evaluation showed.
+        if a.asset.pixelWidth == b.asset.pixelWidth, a.asset.pixelHeight == b.asset.pixelHeight, a.asset.isFileSizeExact, b.asset.isFileSizeExact,
+           Double(abs(a.asset.fileSize - b.asset.fileSize)) > Double(max(a.asset.fileSize, b.asset.fileSize)) * 0.03, (look ?? 1) > 0.15 { return .possible }
         return PerceptualHash.distance(pa, pb) <= 2 && (look ?? 1) <= 0.2 ? .veryHigh : .high
     }
 

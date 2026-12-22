@@ -63,13 +63,14 @@ for name, room in (("freiburg3_sitting_xyz", 3), ("freiburg3_walking_static", 3)
     url = f"https://cvg.cit.tum.de/rgbd/dataset/freiburg{room}/rgbd_dataset_{name}.tgz"
     try:
         with urllib.request.urlopen(url, timeout=60) as r, tarfile.open(fileobj=r, mode="r|gz") as t:
-            next_time, kept = 0.0, 0
+            seen, kept = set(), 0
             for m in t:
                 if "/rgb/" in m.name and m.name.endswith(".png"):
                     stamp = float(os.path.basename(m.name)[:-4])
-                    if stamp >= next_time:
-                        Image.open(io.BytesIO(t.extractfile(m).read())).convert("RGB").save(f"{out}/sequence/{name}_{kept:03d}.png"); next_time = stamp + 1; kept += 1
-                if kept >= 30: break
+                    # The archive is not in order of time, so take one frame from each second.
+                    if int(stamp) not in seen:
+                        Image.open(io.BytesIO(t.extractfile(m).read())).convert("RGB").save(f"{out}/sequence/{name}_{kept:03d}.png"); seen.add(int(stamp)); kept += 1
+                if kept >= 45: break
         print("sequence", name, kept)
     except Exception as e: print("sequence failed", name, e)
 

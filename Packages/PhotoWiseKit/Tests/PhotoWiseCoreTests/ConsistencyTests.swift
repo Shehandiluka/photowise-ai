@@ -36,13 +36,14 @@ final class ConsistencyTests: XCTestCase {
 
     func testGroupTotalsCountDistinctAssetsAndKinds() async throws {
         let index = try await filled()
-        func g(_ t: GroupType, _ ids: [String], _ kind: MediaKind) -> DuplicateGroup { DuplicateGroup(type: t, members: ids.map { .init(assetIdentifier: $0, similarity: 1) }, confidence: 1, level: .possible, kind: kind, recommendedKeepIdentifier: ids[0]) }
+        func g(_ t: GroupType, _ ids: [String], _ kind: MediaKind) -> DuplicateGroup { DuplicateGroup(type: t, members: ids.map { .init(assetIdentifier: $0, similarity: 1) }, confidence: 1, level: kind == .video ? .possible : .high, kind: kind, recommendedKeepIdentifier: ids[0]) }
         try await index.replaceGroups([g(.near, ["a", "b"], .image), g(.near, ["a", "live"], .image), g(.near, ["v", "w"], .video)])
         let t = try await index.groupTotals()
         XCTAssertEqual(t.first { $0.kind == .image }.map { [$0.groups, $0.items, Int($0.extraBytes)] }, [2, 3, 150])
         XCTAssertEqual(t.first { $0.kind == .video }.map { [$0.groups, $0.items] }, [1, 2])
         let videos = try await index.reviewGroups(.near, kind: .video)
         XCTAssertEqual(videos.map(\.group.level), [.possible])
+        XCTAssertEqual(t.first { $0.kind == .video }?.extraBytes, 0, "an unsure match promises no space")
         for order in GroupOrder.allCases { let n = try await index.reviewGroups(.near, order: order).count; XCTAssertEqual(n, 3) }
     }
 
