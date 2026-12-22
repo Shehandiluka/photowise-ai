@@ -246,7 +246,11 @@ final class GroupingTests: XCTestCase {
             let a = UInt64.random(in: .min ... .max, using: &r)
             var b = a
             for _ in 0..<7 { b ^= 1 << UInt64.random(in: 0..<64, using: &r) }
-            XCTAssertTrue((0..<8).contains { (a >> UInt64($0 * 8)) & 255 == (b >> UInt64($0 * 8)) & 255 })
+            let sharesAByte = (0..<8).contains { band -> Bool in
+                let shift = UInt64(band * 8)
+                return (a >> shift) & 255 == (b >> shift) & 255
+            }
+            XCTAssertTrue(sharesAByte)
         }
     }
 

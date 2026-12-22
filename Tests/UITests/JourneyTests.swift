@@ -30,7 +30,7 @@ final class JourneyTests: XCTestCase {
 
     private func count() -> Int { Int(app.staticTexts["totalAssets"].label.filter(\.isNumber)) ?? Int(app.otherElements["totalAssets"].label.prefix { $0 != " " }.filter(\.isNumber)) ?? -1 }
 
-    func testFullJourney() throws {
+    func test1FullJourney() throws {
         app.launch()
         XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 20))
         shot("01-welcome")
@@ -46,7 +46,10 @@ final class JourneyTests: XCTestCase {
         scan.tap()
         usleep(1_500_000)
         shot("04-scanning")
-        XCTAssertTrue(app.descendants(matching: .any)["scanFinished"].waitForExistence(timeout: 240), "scan did not finish")
+        // Checked gently: constant queries would compete with the scan for the build machine's few cores.
+        let deadline = Date().addingTimeInterval(300)
+        while !app.buttons["See results"].exists, Date() < deadline { sleep(6) }
+        XCTAssertTrue(app.buttons["See results"].exists, "scan did not finish")
         shot("05-scan-result")
         app.buttons["See results"].tap()
         XCTAssertTrue(app.buttons["startReview"].waitForExistence(timeout: 10))
@@ -117,7 +120,7 @@ final class JourneyTests: XCTestCase {
         }
     }
 
-    func testClutterScreensInDarkModeWithLargeText() throws {
+    func test2ClutterScreensInDarkModeWithLargeText() throws {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"]

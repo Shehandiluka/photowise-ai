@@ -43,18 +43,16 @@ jobs:
           xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b
           xcrun simctl status_bar "$SIM" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
           for f in TestAssets/*; do xcrun simctl addmedia "$SIM" "$f"; done
-      - name: Integration tests
+      - name: UI tests
         run: |
           set -o pipefail
-          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app
-          xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
-          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:IntegrationTests -resultBundlePath integration.xcresult 2>&1 | tee integration.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
-      - name: UI tests
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests -resultBundlePath ui.xcresult 2>&1 | tee ui.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Integration tests
         if: always() && env.SIM != ''
         run: |
           set -o pipefail
-          xcrun simctl privacy "$SIM" reset photos com.swiftlabslk.photowiseai
-          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests -resultBundlePath ui.xcresult 2>&1 | tee ui.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
+          xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:IntegrationTests -resultBundlePath integration.xcresult 2>&1 | tee integration.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
       - name: Export screenshots
         if: always() && env.SIM != ''
         run: |
@@ -65,12 +63,12 @@ jobs:
           for t in json.load(open("shots/manifest.json")):
               for a in t["attachments"]:
                   n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
-                  shutil.copy("shots/" + a["exportedFileName"], "screens/" + n)
+                  if n.endswith(".png"): shutil.copy("shots/" + a["exportedFileName"], "screens/" + n)
           print(sorted(os.listdir("screens")))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: results, path: "screens\n*.log", if-no-files-found: ignore }
+        with: { name: results, path: "screens/*.png\n*.log", if-no-files-found: ignore }
       - name: Archive and package IPA (ad-hoc signed)
         run: |
           xcodebuild archive -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination 'generic/platform=iOS' -archivePath PhotoWiseAI.xcarchive \

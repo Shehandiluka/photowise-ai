@@ -53,7 +53,7 @@ final class AppSettings {
             switch info.thermalState {
             case .critical: return 1
             case .serious: return 2
-            default: return info.isLowPowerModeEnabled ? 2 : 4
+            default: return info.isLowPowerModeEnabled ? 2 : min(4, max(1, info.activeProcessorCount - 1))
             }
         })
     }

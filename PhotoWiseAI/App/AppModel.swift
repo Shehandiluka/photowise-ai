@@ -113,7 +113,8 @@ final class AppModel {
         isPausing = false
         progress = ScanProgress()
         let options = settings.scanOptions(retrySkipped: retrySkipped), engine = environment.engine
-        scanTask = Task {
+        // Low priority, and inherited by all the work below, so scrolling and taps always come first.
+        scanTask = Task(priority: .utility) {
             do {
                 lastSummary = try await engine.scan(options) { p in Task { @MainActor [weak self] in self?.receive(p) } }
                 Log.scan.info("Scan finished, whole library: \(self.lastSummary?.coversWholeLibrary ?? false)")
