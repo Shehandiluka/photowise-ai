@@ -7,17 +7,26 @@ import SwiftUI
 /// found, so a UI test can check it. Doing it in the app itself uses the permission the user (or UI test) gave.
 struct IntegrationReportView: View {
     @State private var report = ""
+    @State private var stage = "starting"
     var body: some View {
-        ScrollView { Text(report).font(.caption.monospaced()).accessibilityIdentifier(report.isEmpty ? "working" : "integrationReport") }
+        ScrollView {
+            if report.isEmpty { Text(stage).accessibilityIdentifier("integrationStage") } else {
+                Text(report).font(.caption.monospaced()).accessibilityIdentifier("integrationReport")
+            }
+        }
             .task(priority: .utility) {
-                do { report = try await Self.run() } catch { report = "error=\(error)" }
+                do {
+                    report = try await Self.run { p in Task { @MainActor in stage = "\(p.stage.rawValue) \(p.analyzed)/\(p.discovered)" } }
+                } catch { report = "error=\(error)" }
+                // Also as a file, which the build can read without going through the screen.
+                try? report.write(to: .documentsDirectory.appending(path: "integration-report.txt"), atomically: true, encoding: .utf8)
             }
     }
 
-    private static func run() async throws -> String {
+    private static func run(_ progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> String {
         let library = PhotoKitLibrary(), analyzer = PhotoKitAnalyzer(), index = try PhotoIndex.inMemory()
         var out: [String: String] = ["access": PhotoKitLibrary.currentAccess().rawValue, "photoKitCount": "\(PHAsset.fetchAssets(with: nil).count)"]
-        let summary = try await ScanEngine(library: library, analyzer: analyzer, index: index).scan()
+        let summary = try await ScanEngine(library: library, analyzer: analyzer, index: index).scan(report: progress)
         let all = try await index.list(.all, limit: 10_000)
         out["ids"] = "\(Set(all.map(\.id)).count)"
         out["analyzed"] = "\(summary.analyzed)"

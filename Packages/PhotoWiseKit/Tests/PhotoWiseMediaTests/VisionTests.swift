@@ -50,6 +50,8 @@ final class VisionTests: XCTestCase {
         XCTAssertEqual(CategoryRules.allLabels.subtracting(known).sorted(), [], "labels Vision does not know")
     }
 
+    func testFeaturePrintProbePassesWhereTheModelWorks() { XCTAssertTrue(VisionAnalyzer.hasWorkingFeaturePrints) }
+
     func testFeaturePrintDistanceSeparatesScenes() throws {
         let a = try XCTUnwrap(VisionAnalyzer.featurePrint(scene(1)))
         XCTAssertEqual(a.values.count, 768)

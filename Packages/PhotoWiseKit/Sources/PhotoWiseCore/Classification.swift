@@ -66,7 +66,7 @@ public enum CategoryRules {
         if let text {
             if text.receiptTerms >= 2 && text.amounts >= 2 && (best(receiptLabels, labels) >= 0.3 || paper >= 0.3) { return .receipt }
             if paper >= 0.4 && text.words >= 12 { return .document }
-            if asset.traits.contains(.savedFromElsewhere), (3...45).contains(text.words) { return .meme }
+            if asset.traits.contains(.savedFromElsewhere), (3...45).contains(text.words), text.receiptTerms < 2 { return .meme }
         }
         if best(receiptLabels, labels) >= 0.8 { return .receipt }
         if paper >= 0.8 { return .document }

@@ -3,7 +3,7 @@ import Foundation
 import PhotoWiseMedia
 
 enum VisionSupport {
-    static let canFindSimilar = VisionAnalyzer.canComputeFeaturePrints()
+    static var canFindSimilar: Bool { VisionAnalyzer.hasWorkingFeaturePrints }
 }
 
 /// Asks iOS to finish or refresh the scan while the phone is charging. iOS decides if and when it happens.

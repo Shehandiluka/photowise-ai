@@ -51,7 +51,9 @@ public enum VisionAnalyzer {
     public static func labels(_ image: CGImage) throws -> [String: Float] {
         let request = VNClassifyImageRequest()
         try VNImageRequestHandler(cgImage: image).perform([request])
-        return Dictionary((request.results ?? []).filter { $0.confidence >= 0.1 }.map { ($0.identifier, $0.confidence) }, uniquingKeysWith: max)
+        // A working classifier is always at least slightly sure of something. If not, report failure, not "Other".
+        guard let results = request.results, results.contains(where: { $0.confidence >= 0.02 }) else { throw AnalysisFailure(.undecodable) }
+        return Dictionary(results.filter { $0.confidence >= 0.1 }.map { ($0.identifier, $0.confidence) }, uniquingKeysWith: max)
     }
 
     public static func text(_ image: CGImage) throws -> CategoryRules.TextSummary {
@@ -71,7 +73,7 @@ public enum VisionAnalyzer {
             assetIdentifier: asset.id, perceptualHash: PerceptualHash.dct(luma), differenceHash: PerceptualHash.difference(luma),
             hashIsReliable: PerceptualHash.isInformative(luma)
         )
-        record.featurePrint = try? featurePrint(image)
+        if hasWorkingFeaturePrints { record.featurePrint = try? featurePrint(image) }
         guard asset.kind == .image else { return record }
         record.quality = QualityEngine.analyze(luma, pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, canJudgeSharpness: isFullPreview)
         if asset.isScreenshot {
@@ -88,14 +90,22 @@ public enum VisionAnalyzer {
         return record
     }
 
-    /// Whether this device can compute feature prints. Some simulators cannot.
-    public static func canComputeFeaturePrints() -> Bool {
-        let n = 64
-        let pixels = (0..<n * n).map { UInt8(($0 * 37) % 251) }
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
-              let image = CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(),
-                                  bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return false }
-        return (try? featurePrint(image)) != nil
+    /// Whether the feature-print model works here, checked once per launch. Some simulators return the same vector for
+    /// every image instead of failing, which would make unrelated photos look like perfect matches. So two very
+    /// different pictures must also come out different.
+    public static let hasWorkingFeaturePrints: Bool = {
+        guard let a = probe({ x, y in UInt8((x * 7 + y * 3) % 256) }), let b = probe({ x, y in (x / 24 + y / 24) % 2 == 0 ? 20 : 235 }),
+              let first = try? featurePrint(a), let second = try? featurePrint(b) else { return false }
+        return first.distance(to: second) > 0.1
+    }()
+
+    private static func probe(_ value: (Int, Int) -> UInt8) -> CGImage? {
+        let n = 240
+        var pixels = [UInt8](repeating: 0, count: n * n)
+        for y in 0..<n { for x in 0..<n { pixels[y * n + x] = value(x, y) } }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(width: n, height: n, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: n, space: CGColorSpaceCreateDeviceGray(),
+                       bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
 }
 #endif

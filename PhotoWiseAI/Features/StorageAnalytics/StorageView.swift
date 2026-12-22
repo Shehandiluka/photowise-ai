@@ -76,9 +76,9 @@ struct StorageView: View {
         Card {
             Text("Size by year taken").font(.headline)
             Chart(model.years, id: \.year) {
-                BarMark(x: .value("Year", String($0.year)), y: .value("Size", Double($0.bytes) / 1e9)).foregroundStyle(Theme.keep).cornerRadius(3)
+                BarMark(x: .value("Year", "’" + String(String($0.year).suffix(2))), y: .value("Size", $0.bytes)).foregroundStyle(Theme.keep).cornerRadius(3)
             }
-            .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { if let gb = v.as(Double.self) { Text("\(gb.formatted(.number.precision(.significantDigits(1...3)))) GB") } } } }
+            .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { v in AxisGridLine(); AxisValueLabel { if let bytes = v.as(Int64.self) { Text(bytes.fileSizeText) } } } }
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { AxisValueLabel() } }
             .frame(height: 180)
         }

@@ -179,7 +179,7 @@ private struct ReviewCell: View {
                     Text(item.asset.dimensionsText)
                     Text(item.asset.dateText)
                     if group.group.type != .exact {
-                        Text(item.id == group.items.first?.id ? "Compared with this one" : "\(Int((item.similarity * 100).rounded()))% match")
+                        Text(item.id == group.items.first?.id ? "Compared with this one" : "\(min(99, Int((item.similarity * 100).rounded())))% match")
                     }
                 }
                 .font(.caption.monospacedDigit())

@@ -2,7 +2,12 @@ import Foundation
 import PhotoWiseCore
 
 extension Int64 {
-    var fileSizeText: String { ByteCountFormatter.string(fromByteCount: self, countStyle: .file) }
+    var fileSizeText: String {
+        let f = ByteCountFormatter()
+        f.countStyle = .file
+        f.allowsNonnumericFormatting = false
+        return f.string(fromByteCount: self)
+    }
 }
 
 extension PhotoAssetRecord {

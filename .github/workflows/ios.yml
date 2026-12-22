@@ -43,6 +43,9 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/PhotoKitIntegrationTests -resultBundlePath integration.xcresult 2>&1 | tee integration.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Integration report file
+        if: always() && env.SIM != ''
+        run: sed 's/^/INTEGRATION-FILE /' "$(xcrun simctl get_app_container "$SIM" com.swiftlabslk.photowiseai data)/Documents/integration-report.txt" || true
       - name: Dark mode and large text
         if: always() && env.SIM != ''
         run: |
@@ -52,11 +55,11 @@ jobs:
       - name: Export screenshots
         if: always() && env.SIM != ''
         run: |
-          for r in ui dark; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
+          for r in ui dark integration; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
           python3 - <<'PY'
           import json, os, shutil, re
           os.makedirs("screens", exist_ok=True)
-          for d in ("shots-ui", "shots-dark"):
+          for d in ("shots-ui", "shots-dark", "shots-integration"):
               if not os.path.exists(d + "/manifest.json"): continue
               for t in json.load(open(d + "/manifest.json")):
                   for a in t["attachments"]:

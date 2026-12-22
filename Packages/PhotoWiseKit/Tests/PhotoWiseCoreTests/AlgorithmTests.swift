@@ -126,6 +126,7 @@ final class CategoryTests: XCTestCase {
         XCTAssertEqual(CategoryRules.classify(asset: photo, labels: ["sky": 0.3], faceCount: 0, text: nil), .other)
         XCTAssertEqual(CategoryRules.classify(asset: saved, labels: [:], faceCount: 0, text: .init(words: 0, amounts: 0, receiptTerms: 0)), .downloaded)
         XCTAssertEqual(CategoryRules.classify(asset: saved, labels: [:], faceCount: 0, text: .init(words: 9, amounts: 0, receiptTerms: 0)), .meme)
+        XCTAssertNotEqual(CategoryRules.classify(asset: saved, labels: [:], faceCount: 0, text: .init(words: 30, amounts: 5, receiptTerms: 4)), .meme)
     }
 
     func testReceiptTextSignals() {

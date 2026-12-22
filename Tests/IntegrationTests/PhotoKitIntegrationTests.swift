@@ -12,7 +12,11 @@ final class PhotoKitIntegrationTests: XCTestCase {
         let text = app.staticTexts["integrationReport"]
         let deadline = Date().addingTimeInterval(240)
         while !text.exists, Date() < deadline { sleep(5) }
-        XCTAssertTrue(text.exists, "no report")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "40-integration"
+        picture.lifetime = .keepAlways
+        add(picture)
+        guard text.exists else { return XCTFail("no report, stage: \(app.staticTexts.allElementsBoundByIndex.map(\.label))") }
         var r: [String: String] = [:]
         for line in text.label.split(separator: "\n") {
             print("INTEGRATION \(line)")
