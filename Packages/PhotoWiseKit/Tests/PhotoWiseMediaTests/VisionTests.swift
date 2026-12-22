@@ -58,7 +58,7 @@ final class VisionTests: XCTestCase {
         let others = try (2...8).map { try XCTUnwrap(VisionAnalyzer.featurePrint(scene($0))) }
         let nearestOther = others.map { a.distance(to: $0) }.min()!
         print("CALIBRATION synthetic: resized=\(a.distance(to: same)) shifted=\(a.distance(to: shifted)) nearestOther=\(nearestOther)")
-        XCTAssertLessThan(a.distance(to: same), 0.35)
+        XCTAssertLessThan(a.distance(to: same), 0.8, "a small copy must stay below the near-duplicate veto")
         XCTAssertLessThan(a.distance(to: shifted), nearestOther)
     }
 
@@ -76,8 +76,8 @@ final class VisionTests: XCTestCase {
         }
     }
 
-    /// Prints distances for real photographs that ship with macOS, to sanity-check the default threshold.
-    func testReportDistancesOnSystemPhotos() throws {
+    /// Uses the photographs that ship with macOS: a reframed copy should fall under the default threshold, others well above.
+    func testDefaultThresholdSuitsRealPhotographs() throws {
         let root = "/System/Library/Desktop Pictures"
         var images: [CGImage] = []
         for case let f as String in FileManager.default.enumerator(atPath: root) ?? .init() where images.count < 12 && ["heic", "jpg", "png"].contains((f as NSString).pathExtension.lowercased()) {
@@ -92,6 +92,8 @@ final class VisionTests: XCTestCase {
         for i in whole.indices { for j in 0..<i { different.append(whole[i].distance(to: whole[j])) } }
         different.sort()
         print("CALIBRATION photos n=\(images.count) reframed=\(reframed) different min=\(different.first!) median=\(different[different.count / 2])")
+        XCTAssertGreaterThan(different[different.count / 2], 2 * reframed[reframed.count / 2])
+        XCTAssertLessThan(reframed[reframed.count / 2], GroupingSettings.balanced.similarDistance)
     }
 
     func testTextRecognitionFindsAReceipt() throws {

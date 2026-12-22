@@ -110,8 +110,9 @@ public enum GroupingEngine {
             guard abs(a.asset.duration - b.asset.duration) <= max(0.5, longest * 0.01) else { return false }
         }
         if areSeparateCaptures(a.asset, b.asset) { return false }
+        // A veto for hash collisions only. Unrelated photos measure about 1.1 apart; a tiny copy of the same photo can reach 0.5.
         if let fa = a.analysis.featurePrint, let fb = b.analysis.featurePrint, fa.values.count == fb.values.count,
-           fa.distance(to: fb) > max(0.5, settings.similarDistance) { return false }
+           fa.distance(to: fb) > 0.8 { return false }
         return true
     }
 
