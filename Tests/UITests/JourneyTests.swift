@@ -35,7 +35,7 @@ final class JourneyTests: XCTestCase {
         XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 20))
         shot("01-welcome")
         app.buttons["Continue"].tap()
-        shot("02-control")
+        usleep(900_000); shot("02-control")
         app.buttons["Continue"].tap()
         app.buttons["Choose photo access"].tap()
         tapFirst(["Allow Full Access", "Allow Access to All Photos"], timeout: 8)
@@ -76,9 +76,13 @@ final class JourneyTests: XCTestCase {
         usleep(1_500_000)
         shot("10-compare")
         app.buttons["Close"].tap()
+        sleep(2)
+        XCTAssertTrue(app.buttons["Done, next"].isHittable, "the review buttons must stay reachable while something is marked")
 
         XCTAssertTrue(app.buttons["reviewAndDelete"].waitForExistence(timeout: 5))
         app.buttons["reviewAndDelete"].tap()
+        sleep(3)
+        shot("11a-delete-sheet")
         let confirm = app.buttons["confirmDelete"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         usleep(800_000)
@@ -121,12 +125,12 @@ final class JourneyTests: XCTestCase {
     }
 
     func test2ClutterScreensInDarkModeWithLargeText() throws {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"]
         app.launch()
         try XCTSkipUnless(app.tabBars.buttons["Clean"].waitForExistence(timeout: 15), "needs the journey test to have run first")
-        usleep(800_000); shot("30-dark-home")
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        sleep(4); shot("30-dark-home")
         app.tabBars.buttons["Clean"].tap()
         usleep(500_000); shot("31-dark-clean")
         for (row, name) in [("Blurry photos", "32-dark-blurry"), ("Large videos", "33-dark-videos")] {

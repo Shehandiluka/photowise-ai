@@ -56,11 +56,12 @@ struct MainTabs: View {
     }
 
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder _ root: () -> Content) -> some View {
-        NavigationStack(path: coordinator.path(tab)) {
-            root()
-                .navigationDestination(for: Route.self, destination: destination)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        // Stacked, not overlaid, so the bar can never cover a screen's own buttons.
+        VStack(spacing: 0) {
+            NavigationStack(path: coordinator.path(tab)) {
+                root()
+                    .navigationDestination(for: Route.self, destination: destination)
+            }
             if !model.selection.isEmpty { SelectionBar() }
         }
         .animation(.snappy, value: model.selection.isEmpty)

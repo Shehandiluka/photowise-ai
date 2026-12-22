@@ -4,6 +4,7 @@ import SwiftUI
 struct OnboardingView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step = 0
 
     var body: some View {
@@ -18,6 +19,8 @@ struct OnboardingView: View {
                 }
                 .padding(24)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .id(step)
+                .transition(reduceMotion ? .opacity : .push(from: .trailing))
             }
             .scrollBounceBehavior(.basedOnSize)
             footer.padding(24)

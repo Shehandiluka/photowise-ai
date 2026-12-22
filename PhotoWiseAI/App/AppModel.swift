@@ -12,6 +12,8 @@ final class AppModel {
     var index: PhotoIndex { environment.index }
 
     private(set) var access: LibraryAccess = .notDetermined
+    /// False until saved results have been read, so no screen claims there are none.
+    private(set) var hasLoaded = false
     private(set) var stats = LibraryStats()
     private(set) var years: [(year: Int, count: Int, bytes: Int64)] = []
     private(set) var categories: [PhotoCategory: (count: Int, bytes: Int64)] = [:]
@@ -51,13 +53,14 @@ final class AppModel {
     func start() async {
         guard !hasStarted else { return }
         hasStarted = true
-        canFindSimilar = await Task.detached(priority: .utility) { VisionSupport.canFindSimilar }.value
         do {
             try await index.markInterruptedSessions()
             selection = Set(try await index.decisions(.selectedForDeletion).map(\.assetIdentifier))
         } catch { report(error) }
         await refresh()
+        hasLoaded = true
         observeLibrary()
+        canFindSimilar = await Task.detached(priority: .utility) { VisionSupport.canFindSimilar }.value
     }
 
     func refreshAccess() {

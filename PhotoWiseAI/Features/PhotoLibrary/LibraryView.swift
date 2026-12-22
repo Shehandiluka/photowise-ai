@@ -9,6 +9,8 @@ struct LibraryView: View {
         Group {
             if !model.access.canRead {
                 ScrollView { AccessNeeded().padding(16) }
+            } else if !model.hasLoaded {
+                ProgressView()
             } else if model.stats.totalAssets == 0 {
                 EmptyState(symbol: "photo.on.rectangle", title: "No photos yet", message: "Your library appears here after the first scan.")
             } else {

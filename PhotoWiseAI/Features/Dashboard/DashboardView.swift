@@ -10,6 +10,8 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: 16) {
                 if !model.access.canRead {
                     AccessNeeded()
+                } else if !model.hasLoaded {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 80)
                 } else {
                     library
                     if model.isScanning { ScanningCard() } else if !model.hasScanned { firstScan } else { results }

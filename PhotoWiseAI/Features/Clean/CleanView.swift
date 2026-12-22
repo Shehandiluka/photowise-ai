@@ -9,6 +9,8 @@ struct CleanView: View {
         Group {
             if !model.access.canRead {
                 ScrollView { AccessNeeded().padding(16) }
+            } else if !model.hasLoaded {
+                ProgressView()
             } else if !model.hasScanned {
                 if model.isScanning { ScrollView { ScanningCard().padding(16) } } else {
                     EmptyState(symbol: "square.grid.3x3", title: "Nothing to show yet", message: "Scan your library to find copies, blurry shots and large videos.", actionTitle: "Scan my library") {
