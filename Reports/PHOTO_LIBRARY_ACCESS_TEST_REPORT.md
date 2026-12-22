@@ -1,6 +1,6 @@
 # Photo library access: tests
 
-iOS 26.2 simulator, build 16, 22 December 2026.
+iOS 26.2 simulator, build 18, 22 December 2026.
 
 | Situation | Simulator | iPhone |
 |---|---|---|
