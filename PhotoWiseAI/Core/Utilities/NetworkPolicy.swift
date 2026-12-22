@@ -8,8 +8,8 @@ enum CloudPreviews: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .never: return "Never"
-        case .wifi: return "On Wi-Fi"
-        case .always: return "Always"
+        case .wifi: return "On Wi-Fi only"
+        case .always: return "On Wi-Fi and mobile data"
         }
     }
 }
@@ -19,12 +19,12 @@ final class NetworkPolicy: @unchecked Sendable {
     static let shared = NetworkPolicy()
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
-    private var online = true, metered = false, choice = CloudPreviews.wifi
+    private var online = true, metered = false, saving = false, choice = CloudPreviews.always
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
             guard let self else { return }
-            lock.withLock { self.online = path.status == .satisfied; self.metered = path.isExpensive || path.isConstrained }
+            lock.withLock { self.online = path.status == .satisfied; self.metered = path.isExpensive; self.saving = path.isConstrained }
         }
         monitor.start(queue: DispatchQueue(label: "com.swiftlabslk.photowiseai.network"))
     }
@@ -35,8 +35,12 @@ final class NetworkPolicy: @unchecked Sendable {
     }
     var isOnline: Bool { lock.withLock { online } }
 
-    /// For previews nobody asked for one by one, such as grid cells and the scan.
-    var allowsAutomaticDownloads: Bool {
-        lock.withLock { online && (choice == .always || (choice == .wifi && !metered)) }
+    /// For pictures on screen. A few small previews at a time, on mobile data too unless the user or Low Data Mode says no.
+    /// Without this, a library kept in iCloud shows only its blurry local copies.
+    var allowsOnScreen: Bool {
+        lock.withLock { online && !saving && (choice == .always || (choice == .wifi && !metered)) }
     }
+
+    /// For a scan, which can need thousands of previews: never on mobile data.
+    var allowsScan: Bool { lock.withLock { online && !saving && !metered && choice != .never } }
 }

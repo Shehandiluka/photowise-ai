@@ -135,16 +135,12 @@ struct ReviewView: View {
         .sensoryFeedback(.selection, trigger: model.selection)
     }
 
-    /// Two pictures stand side by side, or on top of each other when they are wide. More than two make a grid.
-    @ViewBuilder
+    /// Always side by side, in the pictures' own shape, so a pair is on screen together. "Compare up close" shows them larger.
     private func pictures(_ g: ReviewGroup) -> some View {
         let shape = min(2.2, max(0.5, g.items.map(\.asset.aspectRatio).filter { $0 > 0 }.min() ?? 1))
-        if g.items.count == 2, shape > 1.25 {
-            VStack(spacing: Space.l) { ForEach(g.items) { ReviewCell(item: $0, group: g, shape: shape, isWide: true) } }
-        } else {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: Space.m, alignment: .top), GridItem(.flexible(), spacing: Space.m, alignment: .top)], spacing: Space.l) {
-                ForEach(g.items) { ReviewCell(item: $0, group: g, shape: shape, isWide: false) }
-            }
+        let column = GridItem(.flexible(), spacing: Space.s, alignment: .top)
+        return LazyVGrid(columns: [column, column], spacing: Space.l) {
+            ForEach(g.items) { ReviewCell(item: $0, group: g, shape: shape) }
         }
     }
 
@@ -203,7 +199,6 @@ private struct ReviewCell: View {
     let item: ReviewItem
     let group: ReviewGroup
     let shape: Double
-    let isWide: Bool
     @Environment(AppModel.self) private var model
 
     private var isRejected: Bool { model.isSelected(item.id) }
@@ -246,7 +241,7 @@ private struct ReviewCell: View {
             Group {
                 Text(item.asset.kind == .video ? "\(item.asset.dimensionsText), \(item.asset.durationText)" : item.asset.dimensionsText)
                 Text(item.asset.dateText)
-                if let q = item.quality, isWide || !group.group.type.countsAsDuplicate {
+                if let q = item.quality, !group.group.type.countsAsDuplicate {
                     Text("Sharpness \(q.sharpness.map { "\($0)" } ?? "not judged"), exposure \(q.exposure)")
                 }
             }

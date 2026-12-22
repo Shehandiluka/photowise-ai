@@ -34,6 +34,7 @@ struct DashboardView: View {
         .screenBackground()
         .foregroundStyle(Theme.ink)
         .navigationTitle("PhotoWise AI")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             if model.hasScanned && !model.isScanning && model.access.canRead {
                 Button("Scan again", systemImage: "arrow.clockwise") { model.startScan() }
@@ -235,7 +236,12 @@ struct ScanningCard: View {
 
 /// Size per year, photos and videos stacked. Touch a year to read it.
 struct YearCard: View {
-    let years: [YearTotal]
+    private let years: [YearTotal]
+    init(years: [YearTotal]) {
+        let known = Dictionary(years.map { ($0.year, $0) }, uniquingKeysWith: { a, _ in a })
+        guard let first = known.keys.min(), let last = known.keys.max(), last - first < 60 else { self.years = years; return }
+        self.years = (first...last).map { known[$0] ?? YearTotal(year: $0, count: 0, bytes: 0, videoBytes: 0) }
+    }
     @State private var picked: String?
 
     private func name(_ y: YearTotal) -> String { String(y.year) }

@@ -46,7 +46,7 @@ final class AppSettings {
         recentDays = defaults.object(forKey: "recentDays") as? Int ?? 30
         scanInBackground = defaults.object(forKey: "scanInBackground") as? Bool ?? true
         gridColumns = defaults.object(forKey: "gridColumns") as? Int ?? 3
-        cloudPreviews = defaults.string(forKey: "cloudPreviews").flatMap(CloudPreviews.init) ?? .wifi
+        cloudPreviews = defaults.string(forKey: "cloudPreviews").flatMap(CloudPreviews.init) ?? .always
         backupConfirmedAt = defaults.object(forKey: "backupConfirmedAt") as? Date
     }
 

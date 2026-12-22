@@ -75,7 +75,7 @@ struct AssetPicture: View {
         isFinal = false
         problem = nil
         progress = nil
-        let allowNetwork = attempt > 0 || NetworkPolicy.shared.allowsAutomaticDownloads
+        let allowNetwork = attempt > 0 || NetworkPolicy.shared.allowsOnScreen
         for await event in AssetImages.shared.pipeline.events(for: request, allowNetwork: allowNetwork) {
             guard !Task.isCancelled else { return }
             switch event {

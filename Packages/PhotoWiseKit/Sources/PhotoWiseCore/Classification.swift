@@ -36,7 +36,7 @@ public enum CategoryRules {
     }
 
     // Identifiers from VNClassifyImageRequest's taxonomy. A test on macOS checks that each one really exists.
-    public static let documentLabels: Set<String> = ["document", "printed_page", "handwriting", "book", "newspaper", "whiteboard", "chart", "diagram"]
+    public static let documentLabels: Set<String> = ["document", "printed_page", "handwriting", "book", "newspaper", "whiteboard", "chart", "diagram", "passport", "envelope", "ticket"]
     public static let receiptLabels: Set<String> = ["receipt"]
     public static let foodLabels: Set<String> = ["food", "drink", "dessert", "fruit", "vegetable", "baked_goods", "bread", "soup", "meat", "seafood", "salad", "cake"]
     public static let petLabels: Set<String> = ["cat", "adult_cat", "kitten", "feline", "dog", "canine", "hound", "hamster", "rabbit", "parrot", "parakeet"]
@@ -55,6 +55,18 @@ public enum CategoryRules {
         set.reduce(0) { max($0, labels[$1] ?? 0) }
     }
 
+    /// A picture with a caption: saved from elsewhere, a few words, and a clear subject that is not paper or a screen.
+    /// Version 1 took any saved picture with some text for a meme, which on a real library swept up ID documents,
+    /// handwritten notes and photos of screens. There is no measured accuracy for this category.
+    static func looksLikeMeme(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int, text: TextSummary, paper: Float) -> Bool {
+        guard asset.traits.contains(.savedFromElsewhere), (3...25).contains(text.words), text.amounts == 0, text.receiptTerms == 0, paper < 0.1 else { return false }
+        if best(screenLabels, labels) >= 0.1 { return false }
+        let subject = max(best(peopleLabels, labels), best(petLabels, labels), best(["animal", "illustrations"], labels), faceCount > 0 ? 0.75 : 0)
+        return subject >= 0.5
+    }
+
+    public static let screenLabels: Set<String> = ["screenshot", "computer", "computer_monitor", "computer_keyboard", "consumer_electronics", "television", "laptop"]
+
     /// Text recognition is the slowest step, so it runs only when it can change the answer.
     public static func needsText(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int) -> Bool {
         guard asset.kind == .image, !asset.isScreenshot else { return false }
@@ -70,8 +82,10 @@ public enum CategoryRules {
         if let text {
             if text.receiptTerms >= 2 && text.amounts >= 2 { return .receipt }
             if receipt >= 0.5 && text.amounts >= 1 { return .receipt }
-            if asset.traits.contains(.savedFromElsewhere), paper < 0.3, (3...45).contains(text.words), text.receiptTerms < 2 { return .meme }
+            if looksLikeMeme(asset: asset, labels: labels, faceCount: faceCount, text: text, paper: paper) { return .meme }
         }
+        // An ID page has a face on it, but it is a document first.
+        if (labels["passport"] ?? 0) >= 0.3 { return .document }
         let ranked: [(PhotoCategory, Float)] = [
             (.pets, best(petLabels, labels) * 1.1),
             (.food, best(foodLabels, labels)),

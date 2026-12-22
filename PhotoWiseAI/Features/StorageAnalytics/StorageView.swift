@@ -27,6 +27,7 @@ struct StorageView: View {
         .screenBackground()
         .foregroundStyle(Theme.ink)
         .navigationTitle("Storage")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .task(id: model.revision) {
             free = DeviceStorage.available
             total = DeviceStorage.total

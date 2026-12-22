@@ -45,9 +45,9 @@ struct ScanView: View {
             }
             Button("Stop") { model.cancelScan() }.buttonStyle(QuietButtonStyle(color: Theme.reject))
         }
-        if NetworkPolicy.shared.allowsAutomaticDownloads {
-            Text("Previews that are only in iCloud are fetched small, never the originals. Change this in Settings.").font(.footnote).foregroundStyle(Theme.secondaryInk)
-        }
+        Text(NetworkPolicy.shared.allowsScan ? "Previews that are only in iCloud are fetched small, never the originals. Change this in Settings."
+            : "Previews kept in iCloud are fetched for a scan on Wi-Fi only. Without it, some items are compared by a small copy, and get a full check later.")
+            .font(.footnote).foregroundStyle(Theme.secondaryInk)
         Text("Keep PhotoWise open for the fastest scan. If you leave, it picks up where it stopped when you return.")
             .font(.footnote).foregroundStyle(Theme.secondaryInk)
     }

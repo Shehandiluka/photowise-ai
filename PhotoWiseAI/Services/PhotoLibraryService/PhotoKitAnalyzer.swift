@@ -19,7 +19,7 @@ struct PhotoKitAnalyzer: AssetAnalyzer {
         func isFull(_ image: UIImage?) -> Bool { image.map { max($0.size.width, $0.size.height) * $0.scale >= wanted * 0.9 } ?? false }
 
         var preview = try await PreviewRequest.image(for: asset, edge: Self.previewEdge, mode: .highQualityFormat)
-        if !isFull(preview.image), NetworkPolicy.shared.allowsAutomaticDownloads {
+        if !isFull(preview.image), NetworkPolicy.shared.allowsScan {
             let remote = try? await PreviewRequest.image(for: asset, edge: Self.previewEdge, mode: .highQualityFormat, allowNetwork: true, timeout: 45)
             try Task.checkCancellation()
             if let remote, remote.image != nil { preview = remote }
@@ -46,6 +46,8 @@ struct PhotoKitAnalyzer: AssetAnalyzer {
         guard let frames = try await VideoFrames.images(id: record.id, edge: 256, allowNetwork: false) else { return nil }
         return try await BlockingWork.run { VideoSignature(images: frames.map { $0.flatMap { LumaImage($0) } }) }
     }
+
+    func canFetchPreviews() async -> Bool { NetworkPolicy.shared.allowsScan }
 
     func producesFeaturePrints() async -> Bool { (try? await BlockingWork.run { VisionAnalyzer.hasWorkingFeaturePrints }) ?? false }
 

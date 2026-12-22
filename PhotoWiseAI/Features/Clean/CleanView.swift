@@ -32,6 +32,7 @@ struct CleanView: View {
         .screenBackground()
         .foregroundStyle(Theme.ink)
         .navigationTitle("Clean")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             if model.hasScanned {
                 Menu("Options", systemImage: "line.3.horizontal.decrease") { Toggle("Hide empty categories", isOn: $hidesEmpty) }

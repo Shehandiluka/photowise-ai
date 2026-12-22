@@ -32,11 +32,14 @@ public protocol AssetAnalyzer: Sendable {
     func contentHash(of asset: PhotoAssetRecord) async throws -> String?
     /// Hashes of frames through the video, or nil if it is not on this device. Must never download.
     func videoSignature(of asset: PhotoAssetRecord) async throws -> VideoSignature?
+    /// Whether previews that are only in iCloud can be fetched right now.
+    func canFetchPreviews() async -> Bool
     /// Whether feature prints can be made right now. When true, items that lack one are analysed again.
     func producesFeaturePrints() async -> Bool
 }
 
 extension AssetAnalyzer {
+    public func canFetchPreviews() async -> Bool { false }
     public func videoSignature(of asset: PhotoAssetRecord) async throws -> VideoSignature? { nil }
     public func producesFeaturePrints() async -> Bool { false }
 }
@@ -220,6 +223,7 @@ public actor ScanEngine {
         if await discovered.value == 0, access == .full, try await index.stats(policy: options.policy).totalAssets > 0 { throw ScanError.libraryLooksEmpty }
         try await index.pruneUnseen(pass: pass)
         try await index.requeueStale()
+        if await analyzer.canFetchPreviews() { try await index.requeueSmallPreviews() }
         if options.retrySkipped {
             try await index.requeueSkipped()
             if await analyzer.producesFeaturePrints() { try await index.requeueMissingFeaturePrints() }

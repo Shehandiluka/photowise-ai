@@ -174,7 +174,7 @@ enum DeviceCheck {
                 AssetImages.shared.releaseMemory()
                 for a in sample {
                     let r = ImageRequest(asset: a, level: level, viewWidth: w, viewHeight: h, scale: 3, fills: level == .grid), t = ContinuousClock.now
-                    for await e in AssetImages.shared.pipeline.events(for: r, allowNetwork: NetworkPolicy.shared.allowsAutomaticDownloads) {
+                    for await e in AssetImages.shared.pipeline.events(for: r, allowNetwork: NetworkPolicy.shared.allowsOnScreen) {
                         if case .final = e { sharp += 1; let took: Double = (ContinuousClock.now - t) / Duration.milliseconds(1); times.append(took) }
                         if case .problem(let p) = e { problems["\(p)", default: 0] += 1 }
                     }

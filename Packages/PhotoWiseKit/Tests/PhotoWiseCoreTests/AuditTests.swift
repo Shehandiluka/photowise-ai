@@ -65,3 +65,15 @@ final class AuditTests: XCTestCase {
         XCTAssertEqual(working.count, 2, "and only once")
     }
 }
+
+final class SmallPreviewTests: XCTestCase {
+    /// On mobile data a scan has to make do with tiny copies. On Wi-Fi those items are looked at properly, once.
+    func testItemsSeenOnlyAsTinyCopiesAreCheckedAgainWhenPreviewsCanBeFetched() async throws {
+        let index = try PhotoIndex.inMemory()
+        try await index.storePending([makeAsset("big"), makeAsset("ok"), makeAsset("icon", width: 90, height: 90)], pass: 1)
+        try await index.save([("big", 60), ("ok", 512), ("icon", 90)].map { id, edge in (id, .success(ImageAnalysisRecord(assetIdentifier: id, previewEdge: edge), isCloudOnly: true)) })
+        try await index.requeueSmallPreviews()
+        let waiting = try await index.pending(limit: 10).map(\.id)
+        XCTAssertEqual(waiting, ["big"])
+    }
+}

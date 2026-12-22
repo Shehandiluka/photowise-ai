@@ -12,7 +12,7 @@ final class EvaluationTests: XCTestCase {
         return URL(fileURLWithPath: p)
     }
 
-    static func load() throws -> [Row] {
+    static func loadRows() throws -> [Row] {
         try String(contentsOf: folder().appendingPathComponent("pairs.tsv"), encoding: .utf8).split(separator: "\n").map { line in
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             let w = Int(f[3])!, h = Int(f[4])!
@@ -38,7 +38,7 @@ final class EvaluationTests: XCTestCase {
     }
 
     func testDuplicateAccuracy() throws {
-        let all = try Self.load()
+        let all = try Self.loadRows()
         for (name, settings) in [("strict", GroupingSettings.strict), ("balanced", .balanced), ("relaxed", .relaxed)] {
             for part in ["tune", "test"] {
                 let rows = all.filter { $0.isTest == (part == "test") }
@@ -73,7 +73,7 @@ final class EvaluationTests: XCTestCase {
     }
 
     func testSimilarityDistances() throws {
-        let all = try Self.load().filter { $0.isTest }
+        let all = try Self.loadRows().filter { $0.isTest }
         let frames = all.filter { $0.set == "sequence" }, originals = all.filter { $0.set == "unrelated" && $0.variant == "original" }
         func distances(_ s: [Row], _ keep: (Row, Row) -> Bool) -> [Float] {
             var out: [Float] = []

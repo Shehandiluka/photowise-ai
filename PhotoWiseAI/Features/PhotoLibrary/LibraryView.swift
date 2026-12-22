@@ -21,6 +21,7 @@ struct LibraryView: View {
         .screenBackground()
         .foregroundStyle(Theme.ink)
         .navigationTitle("Library")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $query.search, prompt: "Food, 2023, screenshots")
         .searchSuggestions {
             if query.search.isEmpty {

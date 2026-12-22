@@ -5,7 +5,6 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
     @State private var isErasing = false
-    @State private var isAllowingCellular = false
 
     var body: some View {
         @Bindable var settings = settings
@@ -22,10 +21,8 @@ struct SettingsView: View {
             } footer: { Text("PhotoWise never marks recent photos, favorites or hidden photos by itself. You can still mark them.") }
 
             Section {
-                Picker("Load previews from iCloud", selection: Binding { settings.cloudPreviews } set: { new in
-                    if new == .always { isAllowingCellular = true } else { settings.cloudPreviews = new }
-                }) { ForEach(CloudPreviews.allCases) { Text($0.title).tag($0) } }
-            } header: { Text("iCloud Photos") } footer: { Text("When the sharp version of a photo is only in iCloud, Photos can fetch a preview for you. PhotoWise asks for previews, not originals, and never signs in to iCloud itself. Tapping “Load from iCloud” always works.") }
+                Picker("Sharp previews from iCloud", selection: $settings.cloudPreviews) { ForEach(CloudPreviews.allCases) { Text($0.title).tag($0) } }
+            } header: { Text("iCloud Photos") } footer: { Text("When the sharp version of a photo is only in iCloud, Photos fetches a preview for what you see on screen. Set to Never, you see small blurry copies instead. A scan uses Wi-Fi only, whatever you choose. PhotoWise never signs in to iCloud itself.") }
 
             Section {
                 Toggle("Sort photos into categories", isOn: $settings.classifyPhotos)
@@ -52,12 +49,10 @@ struct SettingsView: View {
         .screenBackground()
         .tint(Theme.keep)
         .navigationTitle("Settings")
+        .toolbarTitleDisplayMode(.inlineLarge)
         .confirmationDialog("Erase the index?", isPresented: $isErasing, titleVisibility: .visible) {
             Button("Erase index", role: .destructive) { Task { await model.eraseIndex() } }
         } message: { Text("You’ll need to scan again. Your photos stay exactly as they are.") }
-        .confirmationDialog("Use mobile data for previews?", isPresented: $isAllowingCellular, titleVisibility: .visible) {
-            Button("Use mobile data") { settings.cloudPreviews = .always }
-        } message: { Text("A scan of a large library can load thousands of previews.") }
     }
 
     private var accessName: String {

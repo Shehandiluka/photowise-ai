@@ -23,8 +23,9 @@ struct IntegrationReportView: View {
             }
     }
 
+    /// The largest upright photo. In the test library that one is stored sideways, with an EXIF rotation.
     private static func biggestPhoto(_ all: [IndexedPhoto]) -> PhotoAssetRecord? {
-        all.map(\.asset).filter { $0.kind == .image }.max { a, b in a.megapixels < b.megapixels }
+        all.map(\.asset).filter { $0.kind == .image && $0.pixelHeight > $0.pixelWidth && !$0.isScreenshot }.max { a, b in a.megapixels < b.megapixels }
     }
 
     private static func run(_ progress: @escaping @Sendable (ScanProgress) -> Void) async throws -> String {

@@ -125,7 +125,13 @@ final class CategoryTests: XCTestCase {
         XCTAssertEqual(CategoryRules.classify(asset: photo, labels: [:], faceCount: 2, text: nil), .people)
         XCTAssertEqual(CategoryRules.classify(asset: photo, labels: ["sky": 0.3], faceCount: 0, text: nil), .other)
         XCTAssertEqual(CategoryRules.classify(asset: saved, labels: [:], faceCount: 0, text: .init(words: 0, amounts: 0, receiptTerms: 0)), .downloaded)
-        XCTAssertEqual(CategoryRules.classify(asset: saved, labels: [:], faceCount: 0, text: .init(words: 9, amounts: 0, receiptTerms: 0)), .meme)
+        XCTAssertEqual(CategoryRules.classify(asset: saved, labels: ["dog": 0.8], faceCount: 0, text: .init(words: 9, amounts: 0, receiptTerms: 0)), .meme)
+        // From a real library, where version 1 called all of these memes.
+        let words = CategoryRules.TextSummary(words: 20, amounts: 0, receiptTerms: 0)
+        XCTAssertEqual(CategoryRules.classify(asset: saved, labels: ["passport": 0.6, "document": 0.4], faceCount: 1, text: words), .document, "an ID page")
+        XCTAssertEqual(CategoryRules.classify(asset: saved, labels: ["handwriting": 0.7], faceCount: 0, text: words), .document, "a handwritten note")
+        XCTAssertNotEqual(CategoryRules.classify(asset: saved, labels: ["computer_monitor": 0.5], faceCount: 0, text: words), .meme, "a photo of a screen")
+        XCTAssertNotEqual(CategoryRules.classify(asset: saved, labels: ["screenshot": 0.4, "people": 0.6], faceCount: 1, text: words), .meme, "part of a screenshot")
         XCTAssertNotEqual(CategoryRules.classify(asset: saved, labels: [:], faceCount: 0, text: .init(words: 30, amounts: 5, receiptTerms: 4)), .meme)
     }
 

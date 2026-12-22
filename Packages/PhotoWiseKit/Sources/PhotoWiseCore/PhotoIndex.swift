@@ -51,6 +51,9 @@ public struct YearTotal: Sendable, Hashable, Identifiable {
     public var videoBytes: Int64
     public var id: Int { year }
     public var photoBytes: Int64 { bytes - videoBytes }
+    public init(year: Int, count: Int, bytes: Int64, videoBytes: Int64) {
+        self.year = year; self.count = count; self.bytes = bytes; self.videoBytes = videoBytes
+    }
 }
 
 public struct GroupTotal: Sendable, Hashable {
@@ -277,6 +280,11 @@ public actor PhotoIndex {
     /// Items analysed while Vision was unavailable, for example in the background, get another turn.
     public func requeueMissingFeaturePrints() throws {
         try db.run("UPDATE assets SET status=0 WHERE status=1 AND (traits & 1)=0 AND id IN (SELECT asset_id FROM analysis WHERE feature IS NULL)")
+    }
+
+    /// Items judged by a tiny copy because the real preview was in iCloud. Worth repeating only when it can be fetched.
+    public func requeueSmallPreviews() throws {
+        try db.run("UPDATE assets SET status=0 WHERE status=1 AND id IN (SELECT n.asset_id FROM analysis n JOIN assets a ON a.id=n.asset_id WHERE n.preview_edge<240 AND MAX(a.width,a.height)>=480)")
     }
 
     // MARK: Analysis

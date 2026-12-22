@@ -28,14 +28,19 @@ final class JourneyTests: XCTestCase {
         return false
     }
 
-    /// The system's delete dialog belongs to another process and can take a while on a build machine. If its buttons
-    /// are not exposed to the test, they are tapped where they are drawn.
-    private func answerDeleteDialog(allow: Bool, shotName: String) {
+    /// The system's delete dialog belongs to another process, may take half a minute on a build machine, and does not
+    /// always show its buttons to the test. So: try by label, then by position, until the app shows it was answered.
+    private func answerDeleteDialog(allow: Bool, shotName: String, answered: () -> Bool) -> Bool {
         sleep(12)
         shot(shotName)
-        if tapFirst(allow ? ["Delete"] : ["Don’t Allow", "Don't Allow"], timeout: 8) { print("DIALOG tapped by label"); return }
-        print("DIALOG tapped by position")
-        springboard.coordinate(withNormalizedOffset: CGVector(dx: allow ? 0.683 : 0.314, dy: 0.72)).tap()
+        for _ in 0..<8 {
+            if answered() { return true }
+            if !tapFirst(allow ? ["Delete"] : ["Don’t Allow", "Don't Allow"], timeout: 3) {
+                springboard.coordinate(withNormalizedOffset: CGVector(dx: allow ? 0.683 : 0.314, dy: 0.72)).tap()
+            }
+            sleep(6)
+        }
+        return answered()
     }
 
     private func count() -> Int { Int(app.staticTexts["totalAssets"].label.filter(\.isNumber)) ?? Int(app.otherElements["totalAssets"].label.prefix { $0 != " " }.filter(\.isNumber)) ?? -1 }
@@ -102,11 +107,10 @@ final class JourneyTests: XCTestCase {
 
         // Refusing the system dialog must leave everything as it was.
         confirm.tap()
-        answerDeleteDialog(allow: false, shotName: "12a-dialog-refused")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 20), "refusing must return to the plan")
+        XCTAssertTrue(answerDeleteDialog(allow: false, shotName: "12a-dialog-refused") { confirm.exists && confirm.isHittable }, "refusing must return to the plan")
         sleep(2)
         confirm.tap()
-        answerDeleteDialog(allow: true, shotName: "12-system-dialog")
+        XCTAssertTrue(answerDeleteDialog(allow: true, shotName: "12-system-dialog") { app.descendants(matching: .any)["deletionResult"].exists }, "deletion was not confirmed")
         XCTAssertTrue(app.descendants(matching: .any)["deletionResult"].waitForExistence(timeout: 40))
         shot("13-deleted")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '1 item deleted'")).firstMatch.exists || app.descendants(matching: .any)["deletionResult"].label.contains("1 item deleted"))
