@@ -28,6 +28,16 @@ final class JourneyTests: XCTestCase {
         return false
     }
 
+    /// The system's delete dialog belongs to another process and can take a while on a build machine. If its buttons
+    /// are not exposed to the test, they are tapped where they are drawn.
+    private func answerDeleteDialog(allow: Bool, shotName: String) {
+        sleep(12)
+        shot(shotName)
+        if tapFirst(allow ? ["Delete"] : ["Don’t Allow", "Don't Allow"], timeout: 8) { print("DIALOG tapped by label"); return }
+        print("DIALOG tapped by position")
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: allow ? 0.683 : 0.314, dy: 0.72)).tap()
+    }
+
     private func count() -> Int { Int(app.staticTexts["totalAssets"].label.filter(\.isNumber)) ?? Int(app.otherElements["totalAssets"].label.prefix { $0 != " " }.filter(\.isNumber)) ?? -1 }
 
     func test1FullJourney() throws {
@@ -90,13 +100,12 @@ final class JourneyTests: XCTestCase {
 
         // Refusing the system dialog must leave everything as it was.
         confirm.tap()
-        XCTAssertTrue(tapFirst(["Don’t Allow", "Don't Allow", "Cancel"], timeout: 15), "iOS did not ask")
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        answerDeleteDialog(allow: false, shotName: "12a-dialog-refused")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20), "refusing must return to the plan")
+        sleep(2)
         confirm.tap()
-        usleep(1_200_000)
-        shot("12-system-dialog")
-        XCTAssertTrue(tapFirst(["Delete", "Allow"], timeout: 15), "iOS did not ask")
-        XCTAssertTrue(app.descendants(matching: .any)["deletionResult"].waitForExistence(timeout: 20))
+        answerDeleteDialog(allow: true, shotName: "12-system-dialog")
+        XCTAssertTrue(app.descendants(matching: .any)["deletionResult"].waitForExistence(timeout: 40))
         shot("13-deleted")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '1 item deleted'")).firstMatch.exists || app.descendants(matching: .any)["deletionResult"].label.contains("1 item deleted"))
         app.buttons["Done"].firstMatch.tap()

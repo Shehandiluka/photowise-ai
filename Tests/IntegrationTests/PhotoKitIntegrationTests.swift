@@ -7,8 +7,8 @@ final class PhotoKitIntegrationTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-integrationReport"]
         app.launch()
-        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
-        if allow.waitForExistence(timeout: 3) { allow.tap() }
+        // Vision runs on the CPU here and leaves little for screen queries, so let the scan finish first.
+        sleep(75)
         let text = app.staticTexts["integrationReport"]
         let deadline = Date().addingTimeInterval(240)
         while !text.exists, Date() < deadline { sleep(5) }

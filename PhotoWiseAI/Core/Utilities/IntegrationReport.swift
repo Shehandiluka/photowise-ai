@@ -9,7 +9,7 @@ struct IntegrationReportView: View {
     @State private var report = ""
     var body: some View {
         ScrollView { Text(report).font(.caption.monospaced()).accessibilityIdentifier(report.isEmpty ? "working" : "integrationReport") }
-            .task {
+            .task(priority: .utility) {
                 do { report = try await Self.run() } catch { report = "error=\(error)" }
             }
     }
