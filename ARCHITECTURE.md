@@ -47,6 +47,8 @@ The database is the checkpoint. An item stays pending until its result is saved,
 - **SQLite, not SwiftData.** Batched writes, partial indexes and plain SQL totals over 30,000+ rows, and it runs in tests on any platform.
 - **iOS 17 minimum.** Needed for Observation and the second revision of Vision's feature print.
 - **Feature prints as 8-bit integers.** 772 bytes per item instead of 3 KB. A test checks the error against full precision.
+- **Vision runs on its own queue.** Its `perform` call blocks. On Swift's shared threads that stalled a scan started at launch, which a test caught.
+- **The feature-print model is checked before it is trusted.** The iOS simulator returns the same vector for every image. The app compares two very different pictures once per launch and turns similar photos off if they come out alike.
 - **File size.** PhotoKit has no documented size property. The app probes the `fileSize` key on `PHAssetResource` and shows an estimate, labelled as one, if it is missing. **This is the one undocumented detail in the app.**
 - **Screen recordings** are recognised by ReplayKit's file name, since iOS 17 has no public flag for them.
 - **No third-party dependencies.**

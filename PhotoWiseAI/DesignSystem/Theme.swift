@@ -84,7 +84,7 @@ struct EmptyState: View {
         } description: {
             Text(message)
         } actions: {
-            if let actionTitle { Button(actionTitle, action: action).buttonStyle(.borderedProminent).tint(Theme.keep) }
+            if let actionTitle { Button(action: action) { Text(actionTitle).foregroundStyle(Theme.onAccent) }.buttonStyle(.borderedProminent).tint(Theme.keep) }
         }
     }
 }
