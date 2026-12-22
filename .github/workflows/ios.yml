@@ -34,27 +34,34 @@ jobs:
           xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b
           xcrun simctl status_bar "$SIM" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
           for f in TestAssets/*; do xcrun simctl addmedia "$SIM" "$f"; done
-      - name: UI tests
+      - name: UI journey
         run: |
           set -o pipefail
-          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests -resultBundlePath ui.xcresult 2>&1 | tee ui.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
-      - name: Integration tests
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/JourneyTests/test1FullJourney -resultBundlePath ui.xcresult 2>&1 | tee ui.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Integration tests on the real library
         if: always() && env.SIM != ''
         run: |
           set -o pipefail
-          xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
-          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:IntegrationTests -resultBundlePath integration.xcresult 2>&1 | tee integration.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/PhotoKitIntegrationTests -resultBundlePath integration.xcresult 2>&1 | tee integration.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
+      - name: Dark mode and large text
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcrun simctl ui "$SIM" appearance dark
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/JourneyTests/test2ClutterScreensInDarkModeWithLargeText -resultBundlePath dark.xcresult 2>&1 | tee dark.log | grep -E "error:|INTEGRATION|Test Case.*(passed|failed|skipped)|Executed"
       - name: Export screenshots
         if: always() && env.SIM != ''
         run: |
-          xcrun xcresulttool export attachments --path ui.xcresult --output-path shots || true
+          for r in ui dark; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
           python3 - <<'PY'
           import json, os, shutil, re
           os.makedirs("screens", exist_ok=True)
-          for t in json.load(open("shots/manifest.json")):
-              for a in t["attachments"]:
-                  n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
-                  if n.endswith(".png"): shutil.copy("shots/" + a["exportedFileName"], "screens/" + n)
+          for d in ("shots-ui", "shots-dark"):
+              if not os.path.exists(d + "/manifest.json"): continue
+              for t in json.load(open(d + "/manifest.json")):
+                  for a in t["attachments"]:
+                      n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
+                      if n.endswith(".png"): shutil.copy(d + "/" + a["exportedFileName"], "screens/" + n)
           print(sorted(os.listdir("screens")))
           PY
       - name: Keep the newest screenshots on the ci-screens branch

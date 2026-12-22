@@ -128,9 +128,7 @@ final class JourneyTests: XCTestCase {
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"]
         app.launch()
         try XCTSkipUnless(app.tabBars.buttons["Clean"].waitForExistence(timeout: 15), "needs the journey test to have run first")
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
-        sleep(4); shot("30-dark-home")
+        sleep(1); shot("30-dark-home")
         app.tabBars.buttons["Clean"].tap()
         usleep(500_000); shot("31-dark-clean")
         for (row, name) in [("Blurry photos", "32-dark-blurry"), ("Large videos", "33-dark-videos")] {

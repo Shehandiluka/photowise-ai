@@ -33,6 +33,15 @@ struct RootView: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-integrationReport") { IntegrationReportView() } else { app }
+        #else
+        app
+        #endif
+    }
+
+    @ViewBuilder
+    private var app: some View {
         if settings.hasOnboarded { MainTabs() } else { OnboardingView() }
     }
 }
@@ -51,8 +60,9 @@ struct MainTabs: View {
             stack(.settings) { SettingsView() }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(AppTab.settings)
         }
         .tint(Theme.keep)
-        .environment(coordinator)
         .sheet(isPresented: $coordinator.isDeleting) { DeletionView() }
+        // Last, so the sheet receives it too.
+        .environment(coordinator)
     }
 
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder _ root: () -> Content) -> some View {

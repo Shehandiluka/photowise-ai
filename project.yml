@@ -41,20 +41,14 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.swiftlabslk.photowiseai
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-  IntegrationTests:
-    type: bundle.unit-test
-    platform: iOS
-    sources: [Tests/IntegrationTests]
-    dependencies: [{ target: PhotoWiseAI }]
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.swiftlabslk.photowiseai.integrationtests, GENERATE_INFOPLIST_FILE: YES } }
   UITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: [Tests/UITests]
+    sources: [Tests/UITests, Tests/IntegrationTests]
     dependencies: [{ target: PhotoWiseAI }]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.swiftlabslk.photowiseai.uitests, GENERATE_INFOPLIST_FILE: YES } }
 schemes:
   PhotoWiseAI:
-    build: { targets: { PhotoWiseAI: all, IntegrationTests: [test], UITests: [test] } }
-    test: { targets: [{ name: IntegrationTests, parallelizable: false }, { name: UITests, parallelizable: false }] }
+    build: { targets: { PhotoWiseAI: all, UITests: [test] } }
+    test: { targets: [{ name: UITests, parallelizable: false }] }
     archive: { config: Release }
