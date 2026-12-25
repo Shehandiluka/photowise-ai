@@ -23,6 +23,7 @@ targets:
     dependencies:
       - { package: PhotoWiseKit, product: PhotoWiseCore }
       - { package: PhotoWiseKit, product: PhotoWiseMedia }
+      - { sdk: AppIntents.framework }
     info:
       path: PhotoWiseAI/Info.plist
       properties:

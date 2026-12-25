@@ -638,7 +638,7 @@ if __name__ == "__main__":
                     try: data = json.load(open(os.path.join(d, f)))
                     except Exception: continue
                     for t in data.get("tables", {}).values(): found |= {k["key"] for k in t}
-        missing = sorted(k for k in found if k not in S and re.search("[A-Za-z]{2}", re.sub(r"%(?:\d\$)?(?:lld|@)", "", k)))
+        missing = sorted(k for k in found if k not in S and re.search("[A-Za-z]{2}", re.sub(r"%(?:\d\$)?(?:lld|@)", "", k)) and "${applicationName}" not in k)
         print("SINHALA keys in the app:", len(found), "without a translation:", len(missing))
         for k in missing: print("SINHALA missing:", repr(k))
         sys.exit(0)

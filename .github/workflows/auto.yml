@@ -28,7 +28,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release upload photowise-latest out/PhotoWise-Backup-Setup.exe --clobber -R ${{ github.repository }}
   phone:
-    strategy: { fail-fast: false, matrix: { on: [macos-26, xcode-27] } }
+    strategy: { fail-fast: false, matrix: { on: [macos-15, xcode-27] } }
     runs-on: ${{ matrix.on }}
     timeout-minutes: 60
     steps:
@@ -44,6 +44,7 @@ jobs:
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
           grep -E "warning:" build.log | sort -u | head -30 || true
           python3 Scripts/sinhala.py --check build/Build/Intermediates.noindex
+          find build/Build/Products -name "Metadata.appintents" -maxdepth 4; cat build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app/Metadata.appintents/extract.actionsdata | head -c 3500; echo
           (cd Desktop && go build -o /tmp/pwbackup .)
       - name: Prepare
         run: |
@@ -71,6 +72,19 @@ jobs:
           cat /tmp/pc/data/log.txt || true
           xcrun simctl spawn "$SIM" log show --last 15m --style compact --predicate 'subsystem == "com.swiftlabslk.photowiseai"' | tail -40 || true
           for r in a1 a2; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
+          grep -A400 "SHORTCUTS TREE" a2.log | grep -E "label|identifier" | cut -c1-200 | head -120 || true
+          python3 - <<'PY'
+          import json, os, re, shutil
+          os.makedirs("pub", exist_ok=True)
+          for d in ("shots-a1", "shots-a2"):
+              if os.path.exists(d + "/manifest.json"):
+                  for t in json.load(open(d + "/manifest.json")):
+                      for a in t["attachments"]:
+                          n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
+                          if n.endswith(".png"): shutil.copy(d + "/" + a["exportedFileName"], "pub/" + n)
+          PY
+          cd pub && git init -q -b "ci-auto-${{ matrix.on }}" && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "ci-auto-${{ matrix.on }}" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "phone-${{ matrix.on }}", path: "shots-*\n*.log\n/tmp/pc/data/log.txt", if-no-files-found: ignore }
