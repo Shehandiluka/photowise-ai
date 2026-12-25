@@ -29,6 +29,14 @@ final class AutoBackupUITests: XCTestCase {
         let link = try XCTUnwrap(ProcessInfo.processInfo.environment["PAIR_LINK"].flatMap(URL.init(string:)), "PAIR_LINK is missing")
         app.launch()
         sleep(3)
+        let ask = app.buttons["Choose photo access"]
+        if ask.exists {
+            // Where the workflow's own grant didn't take.
+            ask.firstMatch.tap()
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let allow = springboard.buttons["Allow Full Access"]
+            if allow.waitForExistence(timeout: 15) { allow.tap(); sleep(3) }
+        }
         app.open(link)
         XCTAssertTrue(app.alerts.buttons["Connect"].waitForExistence(timeout: 20), "nothing asked before connecting")
         shot("50-pair")
@@ -65,7 +73,8 @@ final class AutoBackupUITests: XCTestCase {
         for b in ["Continue", "Not Now", "Get Started"] where shortcuts.buttons[b].exists { shortcuts.buttons[b].firstMatch.tap(); sleep(2) }
         shot("60-shortcuts")
         let tile = shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Back up large videos'")).firstMatch
-        for name in ["PhotoWise AI", "Shortcuts", "App Shortcuts"] where !tile.exists {
+        if !tile.exists { let back = shortcuts.navigationBars.buttons.firstMatch; if back.exists, back.isHittable { shot("60b"); } }
+        for name in ["PhotoWise AI", "All Shortcuts", "Shortcuts", "App Shortcuts"] where !tile.exists {
             let e = shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
             if e.exists, e.isHittable { e.tap(); sleep(3) }
         }
