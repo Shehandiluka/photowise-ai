@@ -6,13 +6,13 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
-    inputs: { on: { description: "macos-15 for iOS 26, xcode-27 for iOS 27", default: "macos-15" } }
+    inputs: { mac: { description: "macos-15 for iOS 26, xcode-27 for iOS 27", default: "macos-15" } }
 permissions:
   contents: write
-concurrency: { group: "photowise-app-${{ inputs.on || 'macos-15' }}", cancel-in-progress: true }
+concurrency: { group: "photowise-app-${{ inputs.mac || 'macos-15' }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: ${{ inputs.on || 'macos-15' }}
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
@@ -122,7 +122,7 @@ jobs:
       - name: Keep the newest screenshots on the ci-screens branch
         if: always() && env.SIM != ''
         run: |
-          BR=ci-screens; [ "${{ inputs.on }}" = xcode-27 ] && BR=ci-screens-27
+          BR=ci-screens; [ "${{ inputs.mac }}" = xcode-27 ] && BR=ci-screens-27
           mkdir pub && cp screens/*.png pub/ 2>/dev/null || true
           cd pub && git init -q -b "$BR" && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
             && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$BR"
@@ -137,7 +137,7 @@ jobs:
           codesign -f -s - Payload/PhotoWiseAI.app
           zip -qry PhotoWiseAI.ipa Payload && ls -la PhotoWiseAI.ipa
       - name: Publish release
-        if: github.ref == 'refs/heads/main' && inputs.on != 'xcode-27'
+        if: github.ref == 'refs/heads/main' && inputs.mac != 'xcode-27'
         env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.run_number }}", REPO: "${{ github.repository }}" }
         run: |
           VER=$(grep -m1 MARKETING_VERSION project.yml | sed -E 's/.*"([^"]+)".*/\1/'); TAG="v$VER-$RUN"
