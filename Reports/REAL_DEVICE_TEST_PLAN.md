@@ -40,6 +40,18 @@
 | 16 | Leave the phone charging and locked overnight, with *Scan while charging* on | iOS may run a scan. It isn't guaranteed | |
 | 17 | Scan with under 1 GB free | A clear message, no crash | |
 
+### Automatic backup
+
+- [ ] Install on Windows 11, and see what SmartScreen and the firewall ask
+- [ ] Scan the code with the Camera; local network prompt; connected
+- [ ] First backup of all large videos with the app open; note speed
+- [ ] Shortcuts automation: leave the Wi-Fi, come back with the phone locked in a pocket
+- [ ] iOS 27: progress on the Lock Screen, and a run of more than 30 seconds
+- [ ] An original that is only in iCloud
+- [ ] A video over 4 GB
+- [ ] Turn the Wi-Fi off half way, then on again
+- [ ] Restart the router so that the computer gets a new address
+
 ### Copy to a computer
 
 | # | Do | Expect | Result |

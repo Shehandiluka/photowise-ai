@@ -25,6 +25,7 @@ DECIDE
 COPY TO A COMPUTER
 • Send large videos or anything else to your own computer over Wi-Fi
 • Nothing to install there, a browser is enough
+• Or connect a Windows computer once, and large videos are backed up whenever you join your Wi-Fi
 
 DELETE SAFELY
 • Nothing is deleted until you confirm, and iOS asks you again
@@ -41,4 +42,4 @@ With iCloud Photos on, a deletion also reaches your other Apple devices.
 ## Notes for App Review
 
 PhotoWise needs photo access to find duplicates and to delete what the user confirms. No account is needed. *Copy to a computer* opens a web page on the local network
-while its screen is showing, protected by a code. To see every feature quickly: Settings → Device check → Add test photos, then scan.
+while its screen is showing, protected by a code. *Automatic backup* needs our free Windows program, so it can't be tried on the phone alone. To see every feature quickly: Settings → Device check → Add test photos, then scan.

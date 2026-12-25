@@ -6,25 +6,26 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs: { mac: { description: "macos-15 for iOS 26, xcode-27 for iOS 27", default: "macos-15" } }
 permissions:
   contents: write
-concurrency: { group: photowise-app, cancel-in-progress: true }
+concurrency: { group: "photowise-app-${{ inputs.mac || 'macos-15' }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest stable Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
-          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2[67]*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
+          xcode-select -p; xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - run: brew install xcodegen && xcodegen generate
       - name: Build for testing
         run: |
           set -o pipefail
-          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[67] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
+          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[678] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
           xcrun simctl list devices | grep "$SIM"
           xcodebuild build-for-testing -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
@@ -36,6 +37,11 @@ jobs:
           xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b
           xcrun simctl status_bar "$SIM" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
           for f in TestAssets/*; do xcrun simctl addmedia "$SIM" "$f"; done
+          # The test can't reach iOS 27's own question about photos, so access is given beforehand. The tests of that question run on iOS 26.
+          if [ "${{ inputs.mac }}" = xcode-27 ]; then
+            xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app; xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
+            sleep 60  # a new simulator is busy with its photo library for a while
+          fi
       - name: UI journey
         run: |
           set -o pipefail
@@ -83,13 +89,13 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test2DeviceCheckAndTestPhotos -resultBundlePath check.xcresult 2>&1 | tee check.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
       - name: Refused access
-        if: always() && env.SIM != ''
+        if: always() && env.SIM != '' && inputs.mac != 'xcode-27'
         run: |
           set -o pipefail
           xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test3RefusedAccess -resultBundlePath refused.xcresult 2>&1 | tee refused.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
       - name: Limited access
-        if: always() && env.SIM != ''
+        if: always() && env.SIM != '' && inputs.mac != 'xcode-27'
         run: |
           set -o pipefail
           xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
@@ -102,6 +108,9 @@ jobs:
           PAD=$(xcrun simctl list devices available | grep -E 'iPad (Pro 13|Pro 11|Air 11)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
           xcrun simctl boot "$PAD"; xcrun simctl bootstatus "$PAD" -b
           for f in TestAssets/*; do xcrun simctl addmedia "$PAD" "$f"; done
+          if [ "${{ inputs.mac }}" = xcode-27 ]; then
+            xcrun simctl install "$PAD" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app; xcrun simctl privacy "$PAD" grant photos com.swiftlabslk.photowiseai
+          fi
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$PAD" -derivedDataPath build -only-testing:UITests/JourneyTests/test5Pad -resultBundlePath pad.xcresult 2>&1 | tee pad.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
       - name: Export screenshots
         if: always() && env.SIM != ''
@@ -121,9 +130,10 @@ jobs:
       - name: Keep the newest screenshots on the ci-screens branch
         if: always() && env.SIM != ''
         run: |
+          BR=ci-screens; [ "${{ inputs.mac }}" = xcode-27 ] && BR=ci-screens-27
           mkdir pub && cp screens/*.png pub/ 2>/dev/null || true
-          cd pub && git init -q -b ci-screens && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
-            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screens
+          cd pub && git init -q -b "$BR" && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$BR"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results, path: "screens/*.png\n*.log", if-no-files-found: ignore }
@@ -135,7 +145,7 @@ jobs:
           codesign -f -s - Payload/PhotoWiseAI.app
           zip -qry PhotoWiseAI.ipa Payload && ls -la PhotoWiseAI.ipa
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && inputs.mac != 'xcode-27'
         env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.run_number }}", REPO: "${{ github.repository }}" }
         run: |
           VER=$(grep -m1 MARKETING_VERSION project.yml | sed -E 's/.*"([^"]+)".*/\1/'); TAG="v$VER-$RUN"

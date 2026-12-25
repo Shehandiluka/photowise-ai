@@ -62,6 +62,16 @@
 			<string>Google Photos එකේ profile picture එක යට “Free up space” button එකක් තියෙනවා. Backup වෙලා කියලා Google තහවුරු කළ iPhone copies එකෙන් අයින් කරනවා. ඒ පරීක්ෂාව PhotoWise එකට කරන්න බැහැ.</string>
 		</dict>
 	</dict>
+	<key>On the computer, choose Connect an iPhone. Point the iPhone’s Camera at the code and tap the link.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Computer එකේ “iPad එකක් සම්බන්ධ කරන්න” තෝරන්න. iPad එකේ Camera එක code එකට අල්ලලා, එන link එක tap කරන්න.</string>
+			<key>other</key>
+			<string>Computer එකේ “iPhone එකක් සම්බන්ධ කරන්න” තෝරන්න. iPhone එකේ Camera එක code එකට අල්ලලා, එන link එක tap කරන්න.</string>
+		</dict>
+	</dict>
 	<key>On this iPhone</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -122,6 +132,16 @@
 			<string>Photos මේ iPhone එකේම තියෙනවා</string>
 		</dict>
 	</dict>
+	<key>Put this iPhone and the computer on the same Wi-Fi.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකයි computer එකයි එකම Wi-Fi එකට connect කරන්න.</string>
+			<key>other</key>
+			<string>මේ iPhone එකයි computer එකයි එකම Wi-Fi එකට connect කරන්න.</string>
+		</dict>
+	</dict>
 	<key>Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -152,6 +172,16 @@
 			<string>මිනුම් සහ ප්‍රමාණය සමානයි. ඒත් originals මේ iPhone එකේ නැති නිසා byte එකින් එක සසඳන්න බැරි වුණා</string>
 		</dict>
 	</dict>
+	<key>Set this up once. From then on your large videos are copied to your computer whenever this iPhone joins your Wi-Fi.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේක එක පාරක් හදන්න. එතකොට මේ iPad එක ඔයාගේ Wi-Fi එකට එන හැම පාරම ලොකු videos computer එකට copy වෙනවා.</string>
+			<key>other</key>
+			<string>මේක එක පාරක් හදන්න. එතකොට මේ iPhone එක ඔයාගේ Wi-Fi එකට එන හැම පාරම ලොකු videos computer එකට copy වෙනවා.</string>
+		</dict>
+	</dict>
 	<key>Sharpness not judged: only a small preview is on this iPhone</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -162,6 +192,16 @@
 			<string>පැහැදිලි බව මැන්නේ නැහැ: මේ iPhone එකේ තියෙන්නේ පොඩි preview එකක් විතරයි</string>
 		</dict>
 	</dict>
+	<key>Some videos are only in iCloud, and this iPhone has no room to download them.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>සමහර videos තියෙන්නේ iCloud එකේ විතරයි. ඒවා download කරන්න මේ iPad එකේ ඉඩ නැහැ.</string>
+			<key>other</key>
+			<string>සමහර videos තියෙන්නේ iCloud එකේ විතරයි. ඒවා download කරන්න මේ iPhone එකේ ඉඩ නැහැ.</string>
+		</dict>
+	</dict>
 	<key>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -170,6 +210,16 @@
 			<string>Recently Deleted හිස් කළාම ඉඩ එනවා. Originals iCloud එකේ විතරක් තිබුණා නම් ඉඩ එන්නේ iCloud එකට, මේ iPad එකට නෙවෙයි. සමාන shots ගණන් ගන්නේ නැහැ.</string>
 			<key>other</key>
 			<string>Recently Deleted හිස් කළාම ඉඩ එනවා. Originals iCloud එකේ විතරක් තිබුණා නම් ඉඩ එන්නේ iCloud එකට, මේ iPhone එකට නෙවෙයි. සමාන shots ගණන් ගන්නේ නැහැ.</string>
+		</dict>
+	</dict>
+	<key>The computer didn’t answer. Check that both are on the same Wi-Fi, that PhotoWise Backup is allowed in Windows Firewall, and that Local Network is on for PhotoWise in the iPhone’s Settings. Then scan a new code.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Computer එකෙන් උත්තරයක් නැහැ. දෙකම එකම Wi-Fi එකේද, Windows Firewall එකේ PhotoWise Backup allow කරලද, iPad එකේ Settings වල PhotoWise එකට Local Network on ද බලන්න. ඊට පස්සේ අලුත් code එකක් scan කරන්න.</string>
+			<key>other</key>
+			<string>Computer එකෙන් උත්තරයක් නැහැ. දෙකම එකම Wi-Fi එකේද, Windows Firewall එකේ PhotoWise Backup allow කරලද, iPhone එකේ Settings වල PhotoWise එකට Local Network on ද බලන්න. ඊට පස්සේ අලුත් code එකක් scan කරන්න.</string>
 		</dict>
 	</dict>
 	<key>The files go straight from this iPhone to your computer, not over the internet. The connection isn’t encrypted, so use your own Wi-Fi and not a public one.</key>
@@ -250,6 +300,16 @@
 			<string>Backup on නම්, Delete කළාම Google cloud එකෙනුත් මේ iPad එකෙනුත් මැකෙනවා. Delete from device කළොත් iPad එකේ එක විතරයි මැකෙන්නේ.</string>
 			<key>other</key>
 			<string>Backup on නම්, Delete කළාම Google cloud එකෙනුත් මේ iPhone එකෙනුත් මැකෙනවා. Delete from device කළොත් iPhone එකේ එක විතරයි මැකෙන්නේ.</string>
+		</dict>
+	</dict>
+	<key>iOS doesn’t let an app start itself when the iPhone joins a Wi-Fi. A Shortcuts automation can. You set it up once.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>iPad එක Wi-Fi එකකට ආවම app එකකට තනියම පටන් ගන්න iOS ඉඩ දෙන්නේ නැහැ. Shortcuts automation එකකට පුළුවන්. හදන්න ඕන එක පාරයි.</string>
+			<key>other</key>
+			<string>iPhone එක Wi-Fi එකකට ආවම app එකකට තනියම පටන් ගන්න iOS ඉඩ දෙන්නේ නැහැ. Shortcuts automation එකකට පුළුවන්. හදන්න ඕන එක පාරයි.</string>
 		</dict>
 	</dict>
 </dict>

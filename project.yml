@@ -9,7 +9,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.1.0"
+    MARKETING_VERSION: "2.2.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
@@ -23,6 +23,7 @@ targets:
     dependencies:
       - { package: PhotoWiseKit, product: PhotoWiseCore }
       - { package: PhotoWiseKit, product: PhotoWiseMedia }
+      - { sdk: AppIntents.framework }
     info:
       path: PhotoWiseAI/Info.plist
       properties:
@@ -40,8 +41,18 @@ targets:
         NSLocalNetworkUsageDescription: PhotoWise sends the photos and videos you choose to your own computer over your Wi-Fi.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         LSApplicationQueriesSchemes: [googlephotos]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          # Only home networks. What is sent there is sealed by PhotoWise itself.
+          NSExceptionDomains:
+            10.0.0.0/8: { NSExceptionAllowsInsecureHTTPLoads: true }
+            172.16.0.0/12: { NSExceptionAllowsInsecureHTTPLoads: true }
+            192.168.0.0/16: { NSExceptionAllowsInsecureHTTPLoads: true }
+            169.254.0.0/16: { NSExceptionAllowsInsecureHTTPLoads: true }
+        CFBundleURLTypes:
+          - { CFBundleURLName: com.swiftlabslk.photowiseai.pair, CFBundleURLSchemes: [photowise] }
         UIBackgroundModes: [processing]
-        BGTaskSchedulerPermittedIdentifiers: [com.swiftlabslk.photowiseai.scan]
+        BGTaskSchedulerPermittedIdentifiers: [com.swiftlabslk.photowiseai.scan, com.swiftlabslk.photowiseai.backup]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.swiftlabslk.photowiseai

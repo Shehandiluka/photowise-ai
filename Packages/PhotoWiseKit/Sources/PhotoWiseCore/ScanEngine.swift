@@ -175,6 +175,40 @@ public actor ScanEngine {
         }
     }
 
+    /// Only notes what is new, changed or gone, which takes seconds. False when a scan is running, which does the same.
+    @discardableResult
+    public func updateList(policy: ProtectionPolicy = ProtectionPolicy()) async throws -> Bool {
+        guard !isRunning else { return false }
+        isRunning = true
+        defer { isRunning = false }
+        let access = await library.access()
+        guard access.canRead else { throw ScanError.noAccess(access) }
+        _ = try await list(access: access, policy: policy) { _ in }
+        return true
+    }
+
+    private func list(access: LibraryAccess, policy: ProtectionPolicy, _ report: @escaping @Sendable (ScanProgress) -> Void) async throws -> Int {
+        let pass = try await index.nextPass()
+        let library = self.library, index = self.index
+        let discovered = Counter()
+        try await library.enumerate(batchSize: 500) { batch in
+            try Task.checkCancellation()
+            let changed = try await index.sync(batch, pass: pass)
+            for chunk in changed.chunked(100) {
+                try Task.checkCancellation()
+                try await index.storePending(try await library.details(for: chunk), pass: pass)
+            }
+            var p = ScanProgress()
+            p.discovered = await discovered.add(batch.count)
+            report(p)
+        }
+        if await discovered.value == 0, access == .full, try await index.stats(policy: policy).totalAssets > 0 { throw ScanError.libraryLooksEmpty }
+        try await index.pruneUnseen(pass: pass)
+        try await index.requeueStale()
+        if await analyzer.canFetchPreviews() { try await index.requeueSmallPreviews() }
+        return await discovered.value
+    }
+
     /// Runs, or continues, a scan. Cancel the surrounding task to stop; finished work is kept.
     public func scan(_ options: ScanOptions = ScanOptions(), report: @escaping @Sendable (ScanProgress) -> Void = { _ in }) async throws -> ScanSummary {
         guard !isRunning else { throw ScanError.alreadyRunning }
@@ -206,24 +240,7 @@ public actor ScanEngine {
         report(progress)
 
         // 1. Index: note what is new, changed or gone.
-        let pass = try await index.nextPass()
-        let library = self.library, index = self.index
-        let discovered = Counter()
-        try await library.enumerate(batchSize: 500) { batch in
-            try Task.checkCancellation()
-            let changed = try await index.sync(batch, pass: pass)
-            for chunk in changed.chunked(100) {
-                try Task.checkCancellation()
-                try await index.storePending(try await library.details(for: chunk), pass: pass)
-            }
-            var p = ScanProgress()
-            p.discovered = await discovered.add(batch.count)
-            report(p)
-        }
-        if await discovered.value == 0, access == .full, try await index.stats(policy: options.policy).totalAssets > 0 { throw ScanError.libraryLooksEmpty }
-        try await index.pruneUnseen(pass: pass)
-        try await index.requeueStale()
-        if await analyzer.canFetchPreviews() { try await index.requeueSmallPreviews() }
+        let found = try await list(access: access, policy: options.policy, report)
         if options.retrySkipped {
             try await index.requeueSkipped()
             if await analyzer.producesFeaturePrints() { try await index.requeueMissingFeaturePrints() }
@@ -231,7 +248,7 @@ public actor ScanEngine {
 
         // 2. Analyse whatever is pending, a bounded number at a time.
         progress.stage = .analyzing
-        progress.discovered = await discovered.value
+        progress.discovered = found
         var stats = try await index.stats(policy: options.policy)
         progress.analyzed = stats.analyzed
         progress.skipped = stats.skipped

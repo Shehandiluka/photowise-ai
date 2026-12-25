@@ -1,0 +1,90 @@
+# Automatic backup from end to end: the app in a simulator, the real PhotoWise Backup program, and the program on Windows.
+name: Automatic backup
+on:
+  push:
+    branches: ["**"]
+    paths: ["Desktop/**", "PhotoWiseAI/**", "Packages/PhotoWiseKit/Sources/**", "Tests/UITests/AutoBackup*", "Scripts/check_auto_backup.py", "project.yml", ".github/workflows/auto.yml"]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: "auto-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: Desktop, shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: stable, cache: false }
+      - run: go vet . ; if ($LASTEXITCODE) { exit 1 } ; go test . ; if ($LASTEXITCODE) { exit 1 }
+      - run: ./build.ps1
+      - name: Install, start, look around, remove
+        run: ./test_install.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows, path: "Desktop/out/*" }
+      - name: Publish where the app's link points
+        if: github.ref == 'refs/heads/main'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release upload photowise-latest out/PhotoWise-Backup-Setup.exe --clobber -R ${{ github.repository }}
+  phone:
+    strategy: { fail-fast: false, matrix: { on: [macos-15, xcode-27] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | grep -viE 'candidate' | sort -V | tail -1)"
+          ls -d /Applications/Xcode*; sw_vers; xcodebuild -version; xcrun simctl list runtimes | grep iOS; brew install xcodegen >/dev/null; which go || brew install go; xcodegen generate
+      - name: Build
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[678] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}'); echo "SIM=$SIM" >> $GITHUB_ENV
+          xcodebuild build-for-testing -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
+            || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
+          grep -E "warning:" build.log | sort -u | head -30 || true
+          python3 Scripts/sinhala.py --check build/Build/Intermediates.noindex
+          find build/Build/Products -name "Metadata.appintents" -maxdepth 4; cat build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app/Metadata.appintents/extract.actionsdata | head -c 3500; echo
+          (cd Desktop && go build -o /tmp/pwbackup .)
+      - name: Prepare
+        run: |
+          xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b >/dev/null
+          python3 Scripts/check_auto_backup.py make /tmp/videos 3
+          for f in /tmp/videos/*; do xcrun simctl addmedia "$SIM" "$f"; done
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app; xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
+          mkdir -p /tmp/pc; nohup /tmp/pwbackup --background --print-link --data /tmp/pc/data --folder /tmp/pc/Videos > /tmp/link.txt 2>/tmp/pc/err.txt &
+          sleep 2; cat /tmp/link.txt; echo "TEST_RUNNER_PAIR_LINK=$(cat /tmp/link.txt)" >> $GITHUB_ENV
+      - name: Pair and send
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test1PairAndSend -resultBundlePath a1.xcresult 2>&1 | tee a1.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
+          python3 Scripts/check_auto_backup.py check /tmp/videos /tmp/pc/Videos
+      - name: From Shortcuts, with PhotoWise closed
+        if: always() && env.SIM != '' && matrix.on != 'xcode-27'
+        run: |
+          python3 Scripts/check_auto_backup.py make /tmp/videos 1; xcrun simctl addmedia "$SIM" /tmp/videos/IMG_9003.MP4
+          set -o pipefail
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test2FromShortcuts -resultBundlePath a2.xcresult 2>&1 | tee a2.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
+          python3 Scripts/check_auto_backup.py check /tmp/videos /tmp/pc/Videos
+      - name: Notes
+        if: always()
+        run: |
+          cat /tmp/pc/data/log.txt || true
+          xcrun simctl spawn "$SIM" log show --last 15m --style compact --predicate 'subsystem == "com.swiftlabslk.photowiseai"' | tail -40 || true
+          for r in a1 a2; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
+          grep -A400 "SHORTCUTS TREE" a2.log | grep -v " Key," | grep -E "label|identifier" | cut -c1-200 | head -120 || true
+          python3 - <<'PY'
+          import json, os, re, shutil
+          os.makedirs("pub", exist_ok=True)
+          for d in ("shots-a1", "shots-a2"):
+              if os.path.exists(d + "/manifest.json"):
+                  for t in json.load(open(d + "/manifest.json")):
+                      for a in t["attachments"]:
+                          n = re.sub(r"_\d+_[0-9A-F-]{36}", "", a["suggestedHumanReadableName"])
+                          if n.endswith(".png"): shutil.copy(d + "/" + a["exportedFileName"], "pub/" + n)
+          PY
+          cd pub && git init -q -b "ci-auto-${{ matrix.on }}" && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "ci-auto-${{ matrix.on }}" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "phone-${{ matrix.on }}", path: "shots-*\n*.log\n/tmp/pc/data/log.txt", if-no-files-found: ignore }

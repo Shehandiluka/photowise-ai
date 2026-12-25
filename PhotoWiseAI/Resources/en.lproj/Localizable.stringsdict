@@ -62,6 +62,16 @@
 			<string>Google Photos has its own “Free up space” button under your profile picture. It removes iPhone copies that Google itself has checked are backed up. PhotoWise can’t make that check.</string>
 		</dict>
 	</dict>
+	<key>On the computer, choose Connect an iPhone. Point the iPhone’s Camera at the code and tap the link.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>On the computer, choose Connect an iPad. Point the iPad’s Camera at the code and tap the link.</string>
+			<key>other</key>
+			<string>On the computer, choose Connect an iPhone. Point the iPhone’s Camera at the code and tap the link.</string>
+		</dict>
+	</dict>
 	<key>On this iPhone</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -122,6 +132,16 @@
 			<string>Photos stay on this iPhone</string>
 		</dict>
 	</dict>
+	<key>Put this iPhone and the computer on the same Wi-Fi.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Put this iPad and the computer on the same Wi-Fi.</string>
+			<key>other</key>
+			<string>Put this iPhone and the computer on the same Wi-Fi.</string>
+		</dict>
+	</dict>
 	<key>Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -152,6 +172,16 @@
 			<string>Same dimensions and file size, but the originals are not on this iPhone, so they could not be compared byte for byte</string>
 		</dict>
 	</dict>
+	<key>Set this up once. From then on your large videos are copied to your computer whenever this iPhone joins your Wi-Fi.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Set this up once. From then on your large videos are copied to your computer whenever this iPad joins your Wi-Fi.</string>
+			<key>other</key>
+			<string>Set this up once. From then on your large videos are copied to your computer whenever this iPhone joins your Wi-Fi.</string>
+		</dict>
+	</dict>
 	<key>Sharpness not judged: only a small preview is on this iPhone</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -162,6 +192,16 @@
 			<string>Sharpness not judged: only a small preview is on this iPhone</string>
 		</dict>
 	</dict>
+	<key>Some videos are only in iCloud, and this iPhone has no room to download them.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Some videos are only in iCloud, and this iPad has no room to download them.</string>
+			<key>other</key>
+			<string>Some videos are only in iCloud, and this iPhone has no room to download them.</string>
+		</dict>
+	</dict>
 	<key>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.</key>
 	<dict>
 		<key>NSStringDeviceSpecificRuleType</key>
@@ -170,6 +210,16 @@
 			<string>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPad. Similar shots are not counted.</string>
 			<key>other</key>
 			<string>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.</string>
+		</dict>
+	</dict>
+	<key>The computer didn’t answer. Check that both are on the same Wi-Fi, that PhotoWise Backup is allowed in Windows Firewall, and that Local Network is on for PhotoWise in the iPhone’s Settings. Then scan a new code.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>The computer didn’t answer. Check that both are on the same Wi-Fi, that PhotoWise Backup is allowed in Windows Firewall, and that Local Network is on for PhotoWise in the iPad’s Settings. Then scan a new code.</string>
+			<key>other</key>
+			<string>The computer didn’t answer. Check that both are on the same Wi-Fi, that PhotoWise Backup is allowed in Windows Firewall, and that Local Network is on for PhotoWise in the iPhone’s Settings. Then scan a new code.</string>
 		</dict>
 	</dict>
 	<key>The files go straight from this iPhone to your computer, not over the internet. The connection isn’t encrypted, so use your own Wi-Fi and not a public one.</key>
@@ -250,6 +300,16 @@
 			<string>With backup on, Delete removes it from Google’s cloud and from this iPad. Delete from device removes only the iPad copy.</string>
 			<key>other</key>
 			<string>With backup on, Delete removes it from Google’s cloud and from this iPhone. Delete from device removes only the iPhone copy.</string>
+		</dict>
+	</dict>
+	<key>iOS doesn’t let an app start itself when the iPhone joins a Wi-Fi. A Shortcuts automation can. You set it up once.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>iOS doesn’t let an app start itself when the iPad joins a Wi-Fi. A Shortcuts automation can. You set it up once.</string>
+			<key>other</key>
+			<string>iOS doesn’t let an app start itself when the iPhone joins a Wi-Fi. A Shortcuts automation can. You set it up once.</string>
 		</dict>
 	</dict>
 </dict>

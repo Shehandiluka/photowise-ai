@@ -12,6 +12,8 @@ final class AppModel {
     @ObservationIgnored private(set) var environment: AppEnvironment
     var index: PhotoIndex { environment.index }
 
+    let autoBackup = AutoBackupService()
+
     private(set) var access: LibraryAccess = .notDetermined
     /// False until saved results have been read, so no screen claims there are none.
     private(set) var hasLoaded = false
@@ -43,6 +45,7 @@ final class AppModel {
     @ObservationIgnored private var resumeWhenActive = false
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var changedDuringScan = false
+    @ObservationIgnored private var lastBackupTry = Date.distantPast
 
     init(environment: AppEnvironment, settings: AppSettings) {
         self.environment = environment
@@ -221,6 +224,7 @@ final class AppModel {
             Task { await start() }
             return
         }
+        backUpWhenOpened()
         guard hasStarted else { return }
         if !resumeWhenActive { catchUp(wasInterrupted: false) }
         if resumeWhenActive {
@@ -252,6 +256,23 @@ final class AppModel {
             progress = nil
             await refresh()
         }
+    }
+
+    // MARK: Automatic backup
+
+    @discardableResult
+    func backUp(searches: Bool, onlyLook: Bool = false) async -> AutoBackupService.Summary? {
+        let s = await autoBackup.run(environment: environment, policy: settings.policy, searches: searches, onlyLook: onlyLook)
+        // The list of videos may have grown.
+        if s?.found == true, hasLoaded { await refresh() }
+        return s
+    }
+
+    /// When the app comes to the front. Looks only where the computer was before, so it stays quiet on other people's Wi-Fi.
+    private func backUpWhenOpened() {
+        guard autoBackup.isOn, autoBackup.computer != nil, !autoBackup.isRunning, Date().timeIntervalSince(lastBackupTry) > 300 else { return }
+        lastBackupTry = Date()
+        Task { await backUp(searches: false) }
     }
 
     // MARK: Selection

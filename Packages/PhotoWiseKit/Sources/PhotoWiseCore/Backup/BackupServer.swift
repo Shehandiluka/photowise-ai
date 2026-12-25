@@ -33,7 +33,8 @@ public struct BackupItem: Sendable, Hashable {
 public struct BackupFile: Sendable, Hashable {
     public var name: String
     public var index: Int
-    public init(name: String, index: Int) { self.name = name; self.index = index }
+    public var isEdited: Bool
+    public init(name: String, index: Int, isEdited: Bool = false) { self.name = name; self.index = index; self.isEdited = isEdited }
 }
 
 public protocol BackupSource: Sendable {

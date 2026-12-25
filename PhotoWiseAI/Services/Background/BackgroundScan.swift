@@ -34,3 +34,31 @@ enum BackgroundScan {
         do { try BGTaskScheduler.shared.submit(request) } catch { Log.app.notice("Background scan not scheduled: \(error.localizedDescription, privacy: .public)") }
     }
 }
+
+/// Another chance to send large videos: at night, while the phone charges on Wi-Fi.
+enum BackgroundBackup {
+    static let identifier = "com.swiftlabslk.photowiseai.backup"
+
+    static func register(model: AppModel) {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: nil) { task in
+            let work = Task { @MainActor in
+                let s = await model.backUp(searches: false)
+                task.setTaskCompleted(success: s?.found == true)
+                schedule(enabled: model.autoBackup.isOn && model.autoBackup.computer != nil)
+            }
+            task.expirationHandler = {
+                work.cancel()
+                Task { @MainActor in model.autoBackup.stop() }
+            }
+        }
+    }
+
+    static func schedule(enabled: Bool) {
+        guard enabled else { return BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: identifier) }
+        let request = BGProcessingTaskRequest(identifier: identifier)
+        request.requiresExternalPower = true
+        request.requiresNetworkConnectivity = true
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 2 * 3600)
+        do { try BGTaskScheduler.shared.submit(request) } catch { Log.app.notice("Background backup not scheduled: \(error.localizedDescription, privacy: .public)") }
+    }
+}
