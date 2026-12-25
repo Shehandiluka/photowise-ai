@@ -32,7 +32,7 @@ final class EvaluationDump: XCTestCase {
             guard let preview = Self.scaled(image, edge: 512), let luma = LumaImage(preview) else { return nil }
             let print = try? VisionAnalyzer.featurePrint(preview)
             return [job.set, job.group, job.variant, "\(image.width)", "\(image.height)", String(PerceptualHash.dct(luma), radix: 16), String(PerceptualHash.difference(luma), radix: 16),
-                    PerceptualHash.isInformative(luma) ? "1" : "0", print?.data.base64EncodedString() ?? ""].joined(separator: "\t")
+                    PerceptualHash.isInformative(luma) ? "1" : "0", print?.data.base64EncodedString() ?? "", Thumbprint(luma)?.data.base64EncodedString() ?? ""].joined(separator: "\t")
         }
         try lines.joined(separator: "\n").write(toFile: target + "/pairs.tsv", atomically: true, encoding: .utf8)
 
@@ -43,8 +43,10 @@ final class EvaluationDump: XCTestCase {
             let faces = (try? VisionAnalyzer.faces(image).count) ?? 0
             // Always read the text here, so any rule about when to read it can be tried afterwards.
             let text = (try? VisionAnalyzer.text(image)) ?? .init(words: 0, amounts: 0, receiptTerms: 0)
+            let isPaper = CategoryRules.receiptLabels.union(CategoryRules.documentLabels).contains { (labels[$0] ?? 0) >= 0.1 } || f.contains("receipt") || f.contains("document")
+            let sharp = isPaper ? (Self.load(folder.appendingPathComponent(f), edge: 1536).flatMap { try? Self.numbers($0) } ?? "") : ""
             let top = labels.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(40).map { "\($0.key):\(String(format: "%.3f", $0.value))" }.joined(separator: ",")
-            return [f, "\(faces)", "\(text.words)", "\(text.amounts)", "\(text.receiptTerms)", top].joined(separator: "\t")
+            return [f, "\(faces)", "\(text.words)", "\(text.amounts)", "\(text.receiptTerms)", top, sharp, "\(image.width)x\(image.height)"].joined(separator: "\t")
         }
         try rows.joined(separator: "\n").write(toFile: target + "/categories.tsv", atomically: true, encoding: .utf8)
         try VNClassifyImageRequest().supportedIdentifiers().joined(separator: "\n").write(toFile: target + "/taxonomy.txt", atomically: true, encoding: .utf8)
@@ -65,6 +67,20 @@ final class EvaluationDump: XCTestCase {
             while let (i, line) = try await group.next() { out[i] = line; add() }
             return out.compactMap { $0 }
         }
+    }
+
+    /// Counts that might tell a receipt from a letter, read at the slower, more accurate level. The text itself is not kept.
+    private static func numbers(_ image: CGImage) throws -> String {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        let boxes = (request.results ?? []).compactMap { r in r.topCandidates(1).first.map { ($0.string, r.boundingBox) } }
+        let summary = CategoryRules.TextSummary(lines: boxes.map(\.0))
+        let withDigits = boxes.filter { $0.0.contains(where: \.isNumber) }.count
+        let short = boxes.filter { $0.0.split(separator: " ").count <= 4 }.count
+        let loose = boxes.flatMap { $0.0.split(separator: " ") }.filter { w in w.range(of: #"^[^0-9]{0,4}[0-9]{1,3}([., ]?[0-9]{3})*[.,][0-9]{2}[^0-9]{0,4}$"#, options: .regularExpression) != nil }.count
+        return "\(boxes.count),\(summary.words),\(summary.amounts),\(summary.receiptTerms),\(withDigits),\(short),\(loose)"
     }
 
     static let variants = ["resize50", "resize25", "jpeg50", "jpeg20", "chat", "bright", "mono", "warm", "crop5", "crop10", "crop25", "caption", "mirror"]

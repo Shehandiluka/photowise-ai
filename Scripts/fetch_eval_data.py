@@ -58,6 +58,16 @@ def fetch(j):
 with cf.ThreadPoolExecutor(24) as ex: ok = list(ex.map(fetch, jobs))
 print("downloaded", sum(ok), "of", len(jobs))
 
+# The validation set has very few receipts, so take those of the test set as well.
+try:
+    have = 0
+    for r in csv.DictReader(io.StringIO(first(f"{base}/v7/oidv7-test-annotations-human-imagelabels.csv", f"{base}/v5/test-annotations-human-imagelabels.csv"))):
+        if names.get(r["LabelName"]) == "Receipt" and float(r["Confidence"]) == 1 and have < 80:
+            try: open(f"{out}/category/receipt_{r['ImageID']}.jpg", "wb").write(get(f"https://open-images-dataset.s3.amazonaws.com/test/{r['ImageID']}.jpg")); have += 1
+            except Exception: pass
+    print("extra receipts", have)
+except BaseException as e: print("extra receipts failed", e)
+
 # One frame a second from handheld video. The camera and people keep moving, as between two shots of one moment.
 for name, room in (("freiburg3_sitting_xyz", 3), ("freiburg3_walking_static", 3), ("freiburg1_room", 1), ("freiburg2_desk_with_person", 2)):
     url = f"https://cvg.cit.tum.de/rgbd/dataset/freiburg{room}/rgbd_dataset_{name}.tgz"
@@ -68,9 +78,9 @@ for name, room in (("freiburg3_sitting_xyz", 3), ("freiburg3_walking_static", 3)
                 if "/rgb/" in m.name and m.name.endswith(".png"):
                     stamp = float(os.path.basename(m.name)[:-4])
                     # The archive is not in order of time, so take one frame from each second.
-                    if int(stamp) not in seen:
-                        Image.open(io.BytesIO(t.extractfile(m).read())).convert("RGB").save(f"{out}/sequence/{name}_{kept:03d}.png"); seen.add(int(stamp)); kept += 1
-                if kept >= 45: break
+                    if int(stamp * 2) not in seen:
+                        Image.open(io.BytesIO(t.extractfile(m).read())).convert("RGB").save(f"{out}/sequence/{name}_{kept:03d}.png"); seen.add(int(stamp * 2)); kept += 1
+                if kept >= 70: break
         print("sequence", name, kept)
     except Exception as e: print("sequence failed", name, e)
 
