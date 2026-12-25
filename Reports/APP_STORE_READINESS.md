@@ -1,6 +1,6 @@
 # App Store readiness
 
-**Nothing has been uploaded.** That needs your go-ahead and your Apple Developer membership to be active.
+**2.1.0 (1011) was uploaded to TestFlight on 25 December 2026.** Nothing has been submitted for App Review.
 
 | Item | State |
 |---|---|
@@ -14,7 +14,7 @@
 | TestFlight notes | Draft in `AppStore/testflight-notes.md` |
 | Screenshots | Simulator pictures only. **Take the final ones on an iPhone, using photos you may publish** |
 | Devices | iPhone and iPad, iOS 17 or later. The store wants iPad screenshots too |
-| Signing | The *TestFlight* workflow signs and uploads. **It needs four secrets, below** |
+| Signing | Done by the *TestFlight (other apps)* workflow in the `swiftakuru` repository, with `photowise` as the app |
 | Test on an iPhone | **Pending**, see [REAL_DEVICE_TEST_PLAN.md](REAL_DEVICE_TEST_PLAN.md) |
 
 ## Points a reviewer may raise
@@ -25,10 +25,11 @@
 
 - **Local web server.** The review notes explain it. It is off unless its screen is open.
 
-## Steps when you are ready
+## Next steps
 
-1. Sign in to App Store Connect, register the App ID `com.swiftlabslk.photowiseai` and create the app.
-2. Under Users and Access → Integrations, create an API key with the *Admin* role. Xcode's cloud signing needs that role.
-3. In the GitHub repository, under Settings → Secrets and variables → Actions, add `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`.
-4. Under Settings → Pages, choose *GitHub Actions*, then run the *Site* workflow.
-5. Run the *TestFlight* workflow. **It has never run, because the secrets are not there yet.**
+1. Test on an iPhone, parts 1 to 3 of the device test plan.
+2. Turn on GitHub Pages for this repository (Settings → Pages → GitHub Actions) and run the *Site* workflow, for the privacy policy and support pages.
+3. Fill in the store page from `AppStore/listing.md`, the age rating, the privacy answers and the screenshots.
+4. Submit for review.
+
+For another TestFlight build: in `swiftakuru`, run *TestFlight (other apps)* with `photowise`. It builds the `main` branch of this repository.
