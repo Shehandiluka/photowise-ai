@@ -181,7 +181,7 @@ final class JourneyTests: XCTestCase {
         let link = app.buttons["backupLink"]
         for _ in 0..<5 where !(link.exists && link.isHittable) { app.swipeUp(); usleep(500_000) }
         link.tap(); usleep(900_000)
-        XCTAssertTrue(app.staticTexts["backupCode"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["backupCode"].waitForExistence(timeout: 10), "no code shown")
         shot("40-backup")
         let mark = app.buttons["markSent"], end = Date().addingTimeInterval(300)
         while !mark.exists, Date() < end { sleep(3) }
