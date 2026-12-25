@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Xcode
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'candidate' | sort -V | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2*.app | grep -viE 'candidate' | sort -V | tail -1)"
           ls -d /Applications/Xcode*; sw_vers; xcodebuild -version; xcrun simctl list runtimes | grep iOS; brew install xcodegen >/dev/null; which go || brew install go; xcodegen generate
       - name: Build
         run: |
@@ -64,7 +64,7 @@ jobs:
         run: |
           python3 Scripts/check_auto_backup.py make /tmp/videos 1; xcrun simctl addmedia "$SIM" /tmp/videos/IMG_9003.MP4
           set -o pipefail
-          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test2FromShortcuts -resultBundlePath a2.xcresult 2>&1 | tee a2.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test2FromShortcuts -resultBundlePath a2.xcresult 2>&1 | tee a2.log | grep -E "error:|SHORTCUTS FOUND|Test Case.*(passed|failed|skipped)|Executed"
           python3 Scripts/check_auto_backup.py check /tmp/videos /tmp/pc/Videos
       - name: Notes
         if: always()
@@ -72,7 +72,7 @@ jobs:
           cat /tmp/pc/data/log.txt || true
           xcrun simctl spawn "$SIM" log show --last 15m --style compact --predicate 'subsystem == "com.swiftlabslk.photowiseai"' | tail -40 || true
           for r in a1 a2; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
-          grep -A400 "SHORTCUTS TREE" a2.log | grep -E "label|identifier" | cut -c1-200 | head -120 || true
+          grep -A400 "SHORTCUTS TREE" a2.log | grep -v " Key," | grep -E "label|identifier" | cut -c1-200 | head -120 || true
           python3 - <<'PY'
           import json, os, re, shutil
           os.makedirs("pub", exist_ok=True)

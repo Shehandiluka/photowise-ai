@@ -42,7 +42,7 @@ final class AutoBackupUITests: XCTestCase {
             let allow = springboard.buttons["Allow Full Access"]
             if allow.waitForExistence(timeout: 15) { allow.tap(); sleep(3) }
         }
-        wait(90, "connected") { self.state.contains("still to send") }
+        wait(90, "connected") { self.state.contains("still to send") || self.state.contains("All large") }
         shot("51-connected")
         app.buttons["backUpNow"].tap()
         wait(10, "sending") { self.app.buttons["Stop"].exists || self.state.contains("All large") }
@@ -82,8 +82,16 @@ final class AutoBackupUITests: XCTestCase {
             shot("61a-new")
             for b in ["Continue", "Not Now", "Skip", "Create Manually", "Add Action", "Add Actions"] where shortcuts.buttons[b].exists && shortcuts.buttons[b].isHittable { shortcuts.buttons[b].firstMatch.tap(); sleep(2) }
             let field = shortcuts.searchFields.firstMatch.exists ? shortcuts.searchFields.firstMatch : shortcuts.textFields.firstMatch
-            if field.exists { field.tap(); sleep(1); field.typeText("PhotoWise"); sleep(4) }
-            shot("61b-search")
+            field.tap(); sleep(2)
+            for b in ["Continue"] where shortcuts.buttons[b].exists { shortcuts.buttons[b].firstMatch.tap(); sleep(1) }
+            // A new simulator fills its list of actions slowly.
+            for word in ["PhotoWise", "Text", "Back up", "PhotoWise", "PhotoWise"] where !tile.exists {
+                if shortcuts.buttons["Clear text"].exists { shortcuts.buttons["Clear text"].tap(); sleep(1) }
+                field.typeText(word); sleep(8)
+                shot("61b-search-\(word)")
+                print("SHORTCUTS FOUND for", word, shortcuts.cells.allElementsBoundByIndex.prefix(8).map(\.label), shortcuts.collectionViews.count)
+                if !tile.exists { sleep(25) }
+            }
             if !tile.exists { print("SHORTCUTS TREE", shortcuts.debugDescription) }
             XCTAssertTrue(tile.exists, "the action isn't in Shortcuts")
             tile.tap(); sleep(3)
