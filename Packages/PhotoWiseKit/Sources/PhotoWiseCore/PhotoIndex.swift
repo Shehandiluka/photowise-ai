@@ -119,11 +119,12 @@ public actor PhotoIndex {
         if version < 3 { try upgradeToV3(db) }
     }
 
+    /// The first has rowids on purpose: without them SQLite gives each of these blobs pages of its own and triples the file.
     /// Two more tables: small grey copies for telling copies from other shots, and what was sent to a computer.
     private static func upgradeToV3(_ db: SQLiteConnection) throws {
         try db.transaction {
             try db.execute("""
-            CREATE TABLE thumbprints(asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE, pixels BLOB NOT NULL) WITHOUT ROWID;
+            CREATE TABLE thumbprints(asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE, pixels BLOB NOT NULL);
             CREATE TABLE backups(asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE, modified REAL, sent_at REAL NOT NULL) WITHOUT ROWID;
             PRAGMA user_version=3;
             """)

@@ -18,6 +18,18 @@ out, and on a phone those take most of the time.
 V2 stores more per item, so 30,000 items take 14.3 s instead of 11.0 s, and 56 MB instead of 50 MB.
 Memory is measured before and after, not at its peak.
 
+### Version 2.1
+
+2.1 compares every photo with every other and stores a 48-pixel copy of each.
+
+| Items | Scan | Regroup | Rescan, no changes | Planted copies found | Wrong matches |
+|---|---|---|---|---|---|
+| 1,000 | 0.4 s | 0.03 s | 0.04 s | 20 of 20 | 0 |
+| 10,000 | 6.1 s | 1.2 s | 1.1 s | 200 of 200 | 0 |
+| 30,000 | 16.1 s | 5.3 s | 5.6 s | 600 of 600 | 0 |
+
+The index grew: 38 MB for 10,000 items, measured on Linux, so about 115 MB for 30,000.
+
 ## Whole app on a simulator
 
 449 drawn items, debug build, no Neural Engine, 3 virtual cores.

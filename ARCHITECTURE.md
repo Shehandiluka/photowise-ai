@@ -46,6 +46,14 @@ The database is the checkpoint. An item stays pending until its result is saved,
 Every group has a confidence: identical, very high, high or possible. Only high and above count towards the space that could
 be freed. A pair seen only as tiny copies is never more than possible.
 
+A near pair is found by hash or by Vision, then checked by laying two 48-pixel copies over each other (`Thumbprint`). The search
+over all pairs runs in blocks through Accelerate (`SimilaritySearch`).
+
+## Copy to a computer
+
+`BackupServer` in the core speaks HTTP, checks the code and writes ZIP as a stream. `BackupService` in the app gives it a
+`NWListener`, and `PhotoKitBackupSource` the files. Reading waits for the network, so a large video never fills the memory.
+
 ## Pictures
 
 `ImagePipeline` in the core decides what to ask for and when a picture is good enough. `PhotoKitImageFetcher` only passes

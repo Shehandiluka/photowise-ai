@@ -5,7 +5,7 @@ screenshots and large videos, and lets you decide what goes. All analysis runs o
 
 - **Requires** iOS 17 or later
 - **Install** the newest IPA from [Releases](../../releases), or add the SideStore source in [BUILD.md](BUILD.md)
-- **Status** version 2.0.0, tested on Macs and simulators, not yet on a physical iPhone. See [V2 test results](Reports/V2_TEST_RESULTS.md)
+- **Status** version 2.1.0, tested on Macs and simulators, not yet on a physical iPhone. See [V2 test results](Reports/V2_TEST_RESULTS.md)
 
 | Document | |
 |---|---|
@@ -19,6 +19,7 @@ screenshots and large videos, and lets you decide what goes. All analysis runs o
 
 | Report | Also covers |
 |---|---|
+| [V2.1_CHANGES](Reports/V2.1_CHANGES.md) | |
 | [V2_TEST_RESULTS](Reports/V2_TEST_RESULTS.md) | `TEST_RESULTS` |
 | [V2_UI_UX_REDESIGN_REPORT](Reports/V2_UI_UX_REDESIGN_REPORT.md) | `UI_UX_REDESIGN_REPORT` |
 | [IMAGE_VIDEO_QUALITY_FIX_REPORT](Reports/IMAGE_VIDEO_QUALITY_FIX_REPORT.md) | `IMAGE_RENDERING_FIX_REPORT` |

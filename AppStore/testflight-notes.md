@@ -1,17 +1,17 @@
-# TestFlight notes, 2.0.0
+# TestFlight notes, 2.1.0
 
 New in this version
 
-- Sharp pictures everywhere, also for photos kept in iCloud
-- Copies side by side, with a label for how sure PhotoWise is
-- Videos compared by several frames
-- New Home, Clean, Library and Storage
-- Safer deletion: photos you edited after a scan are never treated as copies
+- Mark photos right in the group list, or mark the extras in many groups at once
+- A clear warning before the last copy of something goes
+- Copy large videos or anything else to your computer over Wi-Fi
+- Cropped and captioned copies are found, and different shots are no longer taken for copies
+- Sinhala, and an iPad layout
 
 Your library is checked again once after updating. Marks and corrections are kept.
 
 Please try
 
-1. Settings → Device check, and send us the result
-2. Add test photos, then practise deleting those only
-3. Anything that looks blurry, wrong or slow
+1. Copy a few videos to a computer, then open them there
+2. Near duplicates: is any group wrong?
+3. Settings → Device check, and send us the result

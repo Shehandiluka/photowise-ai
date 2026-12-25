@@ -9,12 +9,12 @@
 | Privacy manifest | Done. *Data Not Collected*, two required-reason APIs |
 | Encryption question | Answered in the build: no non-exempt encryption |
 | Name, description, keywords | Draft in `AppStore/listing.md` |
-| Support page | Draft in `AppStore/support.md`. **Needs a web address and a support email** |
-| Privacy policy | Text in `PRIVACY.md`. **Needs a web address** |
+| Support page | Written, `site/support.html`. **Needs GitHub Pages turned on, and a support email** |
+| Privacy policy | Written, `site/privacy.html`. **Needs GitHub Pages turned on** |
 | TestFlight notes | Draft in `AppStore/testflight-notes.md` |
 | Screenshots | Simulator pictures only. **Take the final ones on an iPhone, using photos you may publish** |
-| Devices | iPhone only, iOS 17 or later |
-| Signing | The build has an ad-hoc signature for side-loading. **An App Store build needs your team** |
+| Devices | iPhone and iPad, iOS 17 or later. The store wants iPad screenshots too |
+| Signing | The *TestFlight* workflow signs and uploads. **It needs four secrets, below** |
 | Test on an iPhone | **Pending**, see [REAL_DEVICE_TEST_PLAN.md](REAL_DEVICE_TEST_PLAN.md) |
 
 ## Points a reviewer may raise
@@ -23,10 +23,12 @@
 - **File sizes** are read through an undocumented PhotoKit key, `fileSize`. Many apps do this, but it could be questioned. If it is missing, the app shows an estimate.
 - **Google Photos** is mentioned only as a link and a checklist, not as an integration.
 
+- **Local web server.** The review notes explain it. It is off unless its screen is open.
+
 ## Steps when you are ready
 
-1. Finish parts 1 to 3 of the device test plan.
-2. Register the App ID `com.swiftlabslk.photowiseai`. No capabilities are needed.
-3. Create the app in App Store Connect, and an API key for uploads.
-4. Put the privacy policy and support page online.
-5. Say that you want an upload to TestFlight. The signed build step is added then.
+1. Sign in to App Store Connect, register the App ID `com.swiftlabslk.photowiseai` and create the app.
+2. Under Users and Access → Integrations, create an API key with the *Admin* role. Xcode's cloud signing needs that role.
+3. In the GitHub repository, under Settings → Secrets and variables → Actions, add `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`.
+4. Under Settings → Pages, choose *GitHub Actions*, then run the *Site* workflow.
+5. Run the *TestFlight* workflow. **It has never run, because the secrets are not there yet.**

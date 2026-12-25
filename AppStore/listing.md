@@ -22,6 +22,10 @@ DECIDE
 • Read why one is recommended
 • Favorites, hidden and recent photos are never marked for you
 
+COPY TO A COMPUTER
+• Send large videos or anything else to your own computer over Wi-Fi
+• Nothing to install there, a browser is enough
+
 DELETE SAFELY
 • Nothing is deleted until you confirm, and iOS asks you again
 • Deleted photos wait in Recently Deleted, usually for 30 days
@@ -36,5 +40,5 @@ With iCloud Photos on, a deletion also reaches your other Apple devices.
 
 ## Notes for App Review
 
-PhotoWise needs photo access to find duplicates and to delete what the user confirms. No account is needed. To see
-every feature quickly: Settings → Device check → Add test photos, then scan.
+PhotoWise needs photo access to find duplicates and to delete what the user confirms. No account is needed. *Copy to a computer* opens a web page on the local network
+while its screen is showing, protected by a code. To see every feature quickly: Settings → Device check → Add test photos, then scan.

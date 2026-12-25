@@ -12,7 +12,7 @@
 
 | # | Do | Expect | Result |
 |---|---|---|---|
-| 1 | Install 2.0.0 over 1.0.0 and open it | A new check starts. Earlier marks and category corrections are kept | |
+| 1 | Install 2.1.0 over 2.0.0 and open it | A new check starts. Earlier marks and category corrections are kept | |
 | 2 | Open *Near duplicates* and *Duplicate videos* on mobile data | Pictures become sharp within a few seconds | |
 | 3 | Turn on Airplane Mode and open an old photo | It says that it is offline. It isn't called missing or broken | |
 | 4 | Compare the photo total with the Photos app | Same total. PhotoWise lists screenshots apart in Storage | |
@@ -39,6 +39,14 @@
 | 15 | Switch to another app for 10 minutes during a scan | The scan carries on when you return | |
 | 16 | Leave the phone charging and locked overnight, with *Scan while charging* on | iOS may run a scan. It isn't guaranteed | |
 | 17 | Scan with under 1 GB free | A clear message, no crash | |
+
+### Copy to a computer
+
+| # | Do | Expect | Result |
+|---|---|---|---|
+| 18 | Copy 3 videos to a Windows computer and open the ZIP there | They play, with the right names and dates | |
+| 19 | Copy a video over 1 GB, and one that is only in iCloud | Both play on the computer | |
+| 20 | Lock the phone halfway | The browser reports a failure, and *Try the rest again* works | |
 
 ## Part 4: speed
 
