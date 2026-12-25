@@ -82,7 +82,10 @@ final class AutoBackupUITests: XCTestCase {
             shot("61a-new")
             for b in ["Continue", "Not Now", "Skip", "Create Manually", "Add Action", "Add Actions"] where shortcuts.buttons[b].exists && shortcuts.buttons[b].isHittable { shortcuts.buttons[b].firstMatch.tap(); sleep(2) }
             let field = shortcuts.searchFields.firstMatch.exists ? shortcuts.searchFields.firstMatch : shortcuts.textFields.firstMatch
-            field.tap(); sleep(2)
+            // The sheet with the actions slides in from below.
+            for _ in 0..<20 where !field.isHittable || field.frame.minY > shortcuts.frame.height - 60 { sleep(1) }
+            shot("61b-sheet")
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap(); sleep(2)
             for b in ["Continue"] where shortcuts.buttons[b].exists { shortcuts.buttons[b].firstMatch.tap(); sleep(1) }
             // A new simulator fills its list of actions slowly.
             for word in ["PhotoWise", "Text", "Back up", "PhotoWise", "PhotoWise"] where !tile.exists {

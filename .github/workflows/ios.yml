@@ -6,25 +6,26 @@ on:
     branches: [main]
     paths-ignore: ["**.md"]
   workflow_dispatch:
+    inputs: { on: { description: "macos-15 for iOS 26, xcode-27 for iOS 27", default: "macos-15" } }
 permissions:
   contents: write
-concurrency: { group: photowise-app, cancel-in-progress: true }
+concurrency: { group: "photowise-app-${{ inputs.on || 'macos-15' }}", cancel-in-progress: true }
 jobs:
   app:
-    runs-on: macos-15
+    runs-on: ${{ inputs.on || 'macos-15' }}
     timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest stable Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_2[67]*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
           xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - run: brew install xcodegen && xcodegen generate
       - name: Build for testing
         run: |
           set -o pipefail
-          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[67] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
+          SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[678] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
           xcrun simctl list devices | grep "$SIM"
           xcodebuild build-for-testing -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
@@ -121,9 +122,10 @@ jobs:
       - name: Keep the newest screenshots on the ci-screens branch
         if: always() && env.SIM != ''
         run: |
+          BR=ci-screens; [ "${{ inputs.on }}" = xcode-27 ] && BR=ci-screens-27
           mkdir pub && cp screens/*.png pub/ 2>/dev/null || true
-          cd pub && git init -q -b ci-screens && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
-            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-screens
+          cd pub && git init -q -b "$BR" && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Screenshots from run ${{ github.run_number }}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$BR"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: results, path: "screens/*.png\n*.log", if-no-files-found: ignore }
@@ -135,7 +137,7 @@ jobs:
           codesign -f -s - Payload/PhotoWiseAI.app
           zip -qry PhotoWiseAI.ipa Payload && ls -la PhotoWiseAI.ipa
       - name: Publish release
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && inputs.on != 'xcode-27'
         env: { GH_TOKEN: "${{ github.token }}", RUN: "${{ github.run_number }}", REPO: "${{ github.repository }}" }
         run: |
           VER=$(grep -m1 MARKETING_VERSION project.yml | sed -E 's/.*"([^"]+)".*/\1/'); TAG="v$VER-$RUN"
