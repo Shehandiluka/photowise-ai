@@ -1,0 +1,17 @@
+name: Probe
+on: { push: { branches: [probe27] } }
+jobs:
+  p:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sw_vers; uname -m; ls -d /Applications/Xcode*; xcodebuild -version; xcrun simctl list runtimes | grep iOS; xcrun simctl list devices available | head -30
+          sysctl -n hw.ncpu; ipconfig getifaddr en0; which go python3
+      - run: |
+          brew install xcodegen && xcodegen generate
+          xcodebuild build -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO > b.log 2>&1 || true
+          grep -E "error:|warning:.*deprecated|BUILD" b.log | sort -u | head -40
+          IF=$(find $(xcode-select -p)/Platforms/iPhoneOS.platform -path '*AppIntents.framework*' -name 'arm64e-apple-ios.swiftinterface' | head -1); echo $IF
+          grep -n -B2 -A14 "protocol LongRunningIntent\|struct LongRunningTaskOptions\|protocol CancellableIntent\|enum IntentCancellationReason" "$IF" | head -90
