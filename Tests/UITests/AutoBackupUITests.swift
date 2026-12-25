@@ -85,11 +85,16 @@ final class AutoBackupUITests: XCTestCase {
             // The sheet with the actions slides in from below.
             for _ in 0..<20 where !field.isHittable || field.frame.minY > shortcuts.frame.height - 60 { sleep(1) }
             shot("61b-sheet")
-            field.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap(); sleep(2)
+            // The first tap may only pull the sheet up, and a tip covers the first keyboard.
+            func focus() {
+                for _ in 0..<5 where (field.value(forKey: "hasKeyboardFocus") as? Bool) != true { field.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)).tap(); sleep(3) }
+            }
+            focus()
             for b in ["Continue"] where shortcuts.buttons[b].exists { shortcuts.buttons[b].firstMatch.tap(); sleep(1) }
             // A new simulator fills its list of actions slowly.
             for word in ["PhotoWise", "Text", "Back up", "PhotoWise", "PhotoWise"] where !tile.exists {
                 if shortcuts.buttons["Clear text"].exists { shortcuts.buttons["Clear text"].tap(); sleep(1) }
+                focus()
                 field.typeText(word); sleep(8)
                 shot("61b-search-\(word)")
                 print("SHORTCUTS FOUND for", word, shortcuts.cells.allElementsBoundByIndex.prefix(8).map(\.label), shortcuts.collectionViews.count)
