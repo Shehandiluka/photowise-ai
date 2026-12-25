@@ -20,14 +20,20 @@ final class EvaluationTests: XCTestCase {
             if f[0] == "screens" { traits.insert(.screenshot) } else if f[2] != "original" || f[0] == "unrelated" { traits.insert(.savedFromElsewhere) }
             let a = PhotoAssetRecord(id: f[1] + "/" + f[2], kind: .image, creationDate: nil, pixelWidth: w, pixelHeight: h, fileSize: Int64(w * h), isFileSizeExact: false, traits: traits)
             let r = ImageAnalysisRecord(assetIdentifier: a.id, perceptualHash: UInt64(f[5], radix: 16), differenceHash: UInt64(f[6], radix: 16), hashIsReliable: f[7] == "1",
-                                        featurePrint: Data(base64Encoded: f[8]).flatMap(FeatureVector.init(data:)), previewEdge: min(512, max(w, h)))
+                                        featurePrint: Data(base64Encoded: f[8]).flatMap(FeatureVector.init(data:)), previewEdge: min(512, max(w, h)), thumbprint: f.count > 9 ? Data(base64Encoded: f[9]).flatMap(Thumbprint.init(data:)) : nil)
             return Row(set: f[0], name: f[1], variant: f[2], row: GroupingRow(asset: a, analysis: r), isTest: f[1].hashValueStable % 2 == 0)
         }
     }
 
-    private func near(_ a: Row, _ b: Row, _ s: GroupingSettings) -> Bool {
-        a.row.analysis.hashIsReliable && b.row.analysis.hashIsReliable && GroupingEngine.isNearDuplicate(a.row, b.row, s)
+    /// The way the app decides: a hash or Vision finds the pair, the overlay judges it.
+    private func level(_ a: Row, _ b: Row, _ s: GroupingSettings) -> MatchConfidence? {
+        let x = a.row.analysis, y = b.row.analysis
+        guard x.hashIsReliable, y.hashIsReliable else { return nil }
+        let look = x.featurePrint.flatMap { p in y.featurePrint.map { p.distance(to: $0) } } ?? 9
+        guard PerceptualHash.distance(x.perceptualHash!, y.perceptualHash!) <= s.nearHashDistance || (look <= GroupingEngine.copyDistance && a.set != "screens") else { return nil }
+        return GroupingEngine.copyLevel(a.row, b.row, s)
     }
+    private func near(_ a: Row, _ b: Row, _ s: GroupingSettings) -> Bool { level(a, b, s) != nil }
 
     private func percent(_ k: Int, _ n: Int) -> String {
         guard n > 0 else { return "-" }
@@ -65,17 +71,40 @@ final class EvaluationTests: XCTestCase {
                 print("EVAL \(name) \(part) different shots of one scene matched: \(percent(s.0, s.1))")
                 var levels: [String: Int] = [:], right: [String: Int] = [:]
                 for i in frames.indices { for j in 0..<i where frames[i].name.dropLast(4) == frames[j].name.dropLast(4) && near(frames[i], frames[j], settings) {
-                    levels["\(GroupingEngine.nearLevel(frames[i].row, frames[j].row))", default: 0] += 1
+                    levels["\(level(frames[i], frames[j], settings)!)", default: 0] += 1
                 } }
-                for r in rows where r.set == "unrelated" && r.variant != "original" { if let o = byName[r.name], near(o, r, settings) { right["\(GroupingEngine.nearLevel(o.row, r.row))", default: 0] += 1 } }
+                for r in rows where r.set == "unrelated" && r.variant != "original" { if let o = byName[r.name], near(o, r, settings) { right["\(level(o, r, settings)!)", default: 0] += 1 } }
                 print("EVAL \(name) \(part) confidence: wrong scene pairs \(levels), true copies \(right)")
                 let c = pairs(rows.filter { $0.set == "screens" })
                 print("EVAL \(name) \(part) different screenshots matched: \(percent(c.0, c.1))")
-                let precisionBase = found.filter { !["crop25", "mirror", "caption"].contains($0.key) }.values.reduce((0, 0)) { ($0.0 + $1.0, $0.1 + $1.1) }
+                let precisionBase = found.filter { $0.key != "mirror" }.values.reduce((0, 0)) { ($0.0 + $1.0, $0.1 + $1.1) }
                 print("EVAL \(name) \(part) copies overall: recall \(percent(precisionBase.0, precisionBase.1)), precision against all wrong pairs \(percent(precisionBase.0, precisionBase.0 + u.0 + s.0 + c.0))")
                 if name != "relaxed" { XCTAssertLessThanOrEqual(u.0, 1, "unrelated pictures in a duplicate group") }
             }
         }
+    }
+
+    /// Writes how each pair lies over each other, for choosing the limits in `ThumbMatch`.
+    func testThumbStatistics() throws {
+        let all = try Self.loadRows(), byName = Dictionary(uniqueKeysWithValues: all.filter { $0.set == "unrelated" && $0.variant == "original" }.map { ($0.name, $0) })
+        var out = ["part,kind,look,hash,corr,agree,worst,strip,ccorr,cagree,cworst,cscale"], started = Date(), crops = 0
+        func line(_ kind: String, _ a: Row, _ b: Row) {
+            guard let ta = a.row.analysis.thumbprint, let tb = b.row.analysis.thumbprint, let fa = a.row.analysis.featurePrint, let fb = b.row.analysis.featurePrint else { return }
+            let look = fa.distance(to: fb), hash = PerceptualHash.distance(a.row.analysis.perceptualHash!, b.row.analysis.perceptualHash!)
+            guard kind.hasPrefix("copy") || look <= 0.6 || hash <= 7 else { return }
+            let m = ta.compare(tb), c = ta.findCrop(tb)
+            crops += 1
+            out.append("\(a.isTest ? "test" : "tune"),\(kind),\(look),\(hash),\(m?.correlation ?? -1),\(m?.agreement ?? -1),\(m?.worstArea ?? 9),\(m?.differsOnlyInStrip ?? false),\(c?.correlation ?? -1),\(c?.agreement ?? -1),\(c?.worstArea ?? 9),\(c?.scale ?? 0)")
+        }
+        for r in all where r.set == "unrelated" && r.variant != "original" { if let o = byName[r.name] { line("copy-" + r.variant, o, r) } }
+        for part in [true, false] {
+            let f = all.filter { $0.set == "sequence" && $0.isTest == part }, u = all.filter { $0.set == "unrelated" && $0.variant == "original" && $0.isTest == part }
+            for i in f.indices { for j in 0..<i { line(f[i].name.dropLast(4) == f[j].name.dropLast(4) ? "scene" : "otherscene", f[j], f[i]) } }
+            for i in u.indices { for j in 0..<i { line("unrelated", u[j], u[i]) } }
+        }
+        print("EVAL thumbs \(out.count) pairs, \(Date().timeIntervalSince(started) / Double(max(crops, 1)) * 1000) ms each")
+        try out.joined(separator: "\n").write(to: Self.folder().appendingPathComponent("thumbs.csv"), atomically: true, encoding: .utf8)
+        started = Date()
     }
 
     func testSimilarityDistances() throws {
@@ -100,10 +129,12 @@ final class EvaluationTests: XCTestCase {
         var table: [String: [String: Int]] = [:]
         for line in lines {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init), truth = String(f[0].split(separator: "_")[0])
-            guard f[0].hashValueStable % 2 == 0 else { continue }
+            guard f[0].hashValueStable % 2 == 0 || truth == "receipt" else { continue }
             let labels = Dictionary(f[5].split(separator: ",").compactMap { p -> (String, Float)? in let k = p.split(separator: ":"); return k.count == 2 ? (String(k[0]), Float(k[1])!) : nil }, uniquingKeysWith: max)
             let asset = PhotoAssetRecord(id: f[0], kind: .image, creationDate: nil, pixelWidth: 1000, pixelHeight: 1000, traits: [.deletable]), faces = Int(f[1])!
-            let text = CategoryRules.needsText(asset: asset, labels: labels, faceCount: faces) ? CategoryRules.TextSummary(words: Int(f[2])!, amounts: Int(f[3])!, receiptTerms: Int(f[4])!) : nil
+            let careful = f.count > 6 ? f[6].split(separator: ",").compactMap { Int($0) } : []
+            let summary = CategoryRules.needsCarefulText(labels) && careful.count == 7 ? CategoryRules.TextSummary(words: careful[1], amounts: careful[2], receiptTerms: careful[3]) : CategoryRules.TextSummary(words: Int(f[2])!, amounts: Int(f[3])!, receiptTerms: Int(f[4])!)
+            let text = CategoryRules.needsText(asset: asset, labels: labels, faceCount: faces) ? summary : nil
             table[truth, default: [:]][CategoryRules.classify(asset: asset, labels: labels, faceCount: faces, text: text).rawValue, default: 0] += 1
         }
         for t in table.keys.sorted() {

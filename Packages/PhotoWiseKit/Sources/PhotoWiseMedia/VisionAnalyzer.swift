@@ -68,9 +68,9 @@ public enum VisionAnalyzer {
         return Dictionary(results.filter { $0.confidence >= 0.1 }.map { ($0.identifier, $0.confidence) }, uniquingKeysWith: max)
     }
 
-    public static func text(_ image: CGImage) throws -> CategoryRules.TextSummary {
+    public static func text(_ image: CGImage, careful: Bool = false) throws -> CategoryRules.TextSummary {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .fast
+        request.recognitionLevel = careful ? .accurate : .fast
         request.usesLanguageCorrection = false
         try VNImageRequestHandler(cgImage: image).perform([request])
         return CategoryRules.TextSummary(lines: (request.results ?? []).compactMap { $0.topCandidates(1).first?.string })
@@ -97,7 +97,7 @@ public enum VisionAnalyzer {
         record.faceQuality = faces?.quality
         if classify, let labels = try? labels(image) {
             let count = faces?.count ?? 0
-            let text = CategoryRules.needsText(asset: asset, labels: labels, faceCount: count) ? try? text(image) : nil
+            let text = CategoryRules.needsText(asset: asset, labels: labels, faceCount: count) ? try? text(image, careful: CategoryRules.needsCarefulText(labels)) : nil
             record.category = CategoryRules.classify(asset: asset, labels: labels, faceCount: count, text: text)
         }
         return record

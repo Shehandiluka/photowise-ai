@@ -67,6 +67,9 @@ public enum CategoryRules {
 
     public static let screenLabels: Set<String> = ["screenshot", "computer", "computer_monitor", "computer_keyboard", "consumer_electronics", "television", "laptop"]
 
+    /// A faint sign of a receipt is worth reading again with more care. The fast reader misses most small figures.
+    public static func needsCarefulText(_ labels: [String: Float]) -> Bool { (0.1..<0.25).contains(labels["receipt"] ?? 0) }
+
     /// Text recognition is the slowest step, so it runs only when it can change the answer.
     public static func needsText(asset: PhotoAssetRecord, labels: [String: Float], faceCount: Int) -> Bool {
         guard asset.kind == .image, !asset.isScreenshot else { return false }
@@ -81,9 +84,11 @@ public enum CategoryRules {
         let paper = best(documentLabels, labels), receipt = best(receiptLabels, labels)
         if let text {
             if text.receiptTerms >= 2 && text.amounts >= 2 { return .receipt }
-            if receipt >= 0.5 && text.amounts >= 1 { return .receipt }
+            // Of 870 public pictures that are no receipts, none reached 0.16. Faded or foreign ones often have no readable amount.
+            if receipt >= 0.1 && (text.amounts >= 1 || text.receiptTerms >= 1) { return .receipt }
             if looksLikeMeme(asset: asset, labels: labels, faceCount: faceCount, text: text, paper: paper) { return .meme }
         }
+        if receipt >= 0.25 { return .receipt }
         // An ID page has a face on it, but it is a document first.
         if (labels["passport"] ?? 0) >= 0.3 { return .document }
         let ranked: [(PhotoCategory, Float)] = [

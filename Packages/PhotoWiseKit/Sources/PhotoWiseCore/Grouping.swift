@@ -187,7 +187,7 @@ public enum GroupingEngine {
     }
 
     /// Largest Vision distance at which a cropped or captioned copy was seen. Every such pair is then laid over each other.
-    static let copyDistance: Float = 0.55
+    static let copyDistance: Float = 0.6
 
     /// Whether two photos are one picture, and how sure that is. Nil if they are not.
     static func copyLevel(_ a: GroupingRow, _ b: GroupingRow, _ settings: GroupingSettings) -> MatchConfidence? {
@@ -198,7 +198,7 @@ public enum GroupingEngine {
         }
         if let m = ta.compare(tb) {
             if m.isSamePicture { return nearLevel(a, b) }
-            if m.isCaptioned { return .possible }
+            if m.isNearlySame || m.isCaptioned { return .possible }
         }
         if let m = ta.findCrop(tb), m.isCrop { return .possible }
         return nil

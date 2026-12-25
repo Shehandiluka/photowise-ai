@@ -38,9 +38,14 @@ public struct ThumbMatch: Sendable, Equatable {
     /// The areas that disagree are one strip along an edge, as a caption leaves behind.
     public var differsOnlyInStrip: Bool
 
-    var isSamePicture: Bool { agreement == 1 && correlation >= 0.985 && worstArea <= 0.35 }
+    // Limits from half of the evaluation pictures, checked on the other half. Resized, compressed and forwarded copies stay
+    // below 0.1 in every area, while two shots of one scene rarely come below 0.6.
+    /// Nothing but resizing, compression or an even change of brightness.
+    var isSamePicture: Bool { correlation >= 0.985 && worstArea <= 0.2 }
+    /// One picture with a filter, or two shots in which hardly anything moved. Not to be told apart from here.
+    var isNearlySame: Bool { correlation >= 0.96 && worstArea <= 0.7 }
     var isCaptioned: Bool { differsOnlyInStrip && correlation >= 0.985 }
-    var isCrop: Bool { scale < 0.985 && agreement == 1 && correlation >= 0.985 && worstArea <= 0.35 }
+    var isCrop: Bool { scale < 0.985 && scale >= 0.62 && correlation >= 0.94 && worstArea <= 0.7 }
 }
 
 extension Thumbprint {
