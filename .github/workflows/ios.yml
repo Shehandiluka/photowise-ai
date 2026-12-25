@@ -20,7 +20,7 @@ jobs:
         run: |
           ls -d /Applications/Xcode*.app
           sudo xcode-select -s "$(ls -d /Applications/Xcode_2[67]*.app /Applications/Xcode_16*.app 2>/dev/null | grep -viE 'beta|candidate' | sort -V | tail -1)"
-          xcodebuild -version; xcrun simctl list runtimes | grep iOS
+          xcode-select -p; xcodebuild -version; xcrun simctl list runtimes | grep iOS
       - run: brew install xcodegen && xcodegen generate
       - name: Build for testing
         run: |
@@ -37,6 +37,10 @@ jobs:
           xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" -b
           xcrun simctl status_bar "$SIM" override --time "9:41" --batteryLevel 100 --cellularBars 4 || true
           for f in TestAssets/*; do xcrun simctl addmedia "$SIM" "$f"; done
+          # The test can't reach iOS 27's own question about photos, so access is given beforehand. The tests of that question run on iOS 26.
+          if [ "${{ inputs.mac }}" = xcode-27 ]; then
+            xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app; xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
+          fi
       - name: UI journey
         run: |
           set -o pipefail
@@ -84,13 +88,13 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test2DeviceCheckAndTestPhotos -resultBundlePath check.xcresult 2>&1 | tee check.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
       - name: Refused access
-        if: always() && env.SIM != ''
+        if: always() && env.SIM != '' && inputs.mac != 'xcode-27'
         run: |
           set -o pipefail
           xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test3RefusedAccess -resultBundlePath refused.xcresult 2>&1 | tee refused.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
       - name: Limited access
-        if: always() && env.SIM != ''
+        if: always() && env.SIM != '' && inputs.mac != 'xcode-27'
         run: |
           set -o pipefail
           xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
@@ -103,6 +107,9 @@ jobs:
           PAD=$(xcrun simctl list devices available | grep -E 'iPad (Pro 13|Pro 11|Air 11)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
           xcrun simctl boot "$PAD"; xcrun simctl bootstatus "$PAD" -b
           for f in TestAssets/*; do xcrun simctl addmedia "$PAD" "$f"; done
+          if [ "${{ inputs.mac }}" = xcode-27 ]; then
+            xcrun simctl install "$PAD" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app; xcrun simctl privacy "$PAD" grant photos com.swiftlabslk.photowiseai
+          fi
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$PAD" -derivedDataPath build -only-testing:UITests/JourneyTests/test5Pad -resultBundlePath pad.xcresult 2>&1 | tee pad.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
       - name: Export screenshots
         if: always() && env.SIM != ''
