@@ -85,6 +85,7 @@ public enum VisionAnalyzer {
             assetIdentifier: asset.id, perceptualHash: PerceptualHash.dct(luma), differenceHash: PerceptualHash.difference(luma),
             hashIsReliable: PerceptualHash.isInformative(luma), previewEdge: max(image.width, image.height)
         )
+        if asset.kind == .image { record.thumbprint = Thumbprint(luma) }
         if hasWorkingFeaturePrints { record.featurePrint = try? featurePrint(image) }
         guard asset.kind == .image else { return record }
         record.quality = QualityEngine.analyze(luma, pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight, canJudgeSharpness: isFullPreview)

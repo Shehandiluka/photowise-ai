@@ -78,6 +78,25 @@ final class JourneyTests: XCTestCase {
         app.buttons["clean.exact"].tap()
         usleep(1_500_000)
         shot("08-exact-list")
+        XCTAssertFalse(app.buttons["reviewAndDelete"].exists, "nothing may be marked before the user acts")
+        // Marking right in the list: both copies of the first pair, which must raise the alarm.
+        let marks = app.buttons.matching(identifier: "markInList")
+        marks.element(boundBy: 0).tap(); usleep(700_000)
+        marks.element(boundBy: 1).tap(); usleep(900_000)
+        XCTAssertTrue(app.buttons["Keep the best one"].waitForExistence(timeout: 5), "marking every copy must warn")
+        shot("08b-list-all-marked")
+        app.buttons["reviewAndDelete"].tap()
+        XCTAssertTrue(app.buttons["rescueCopies"].waitForExistence(timeout: 10))
+        usleep(900_000); shot("08c-rescue")
+        app.buttons["rescueCopies"].tap(); usleep(1_500_000)
+        XCTAssertFalse(app.buttons["rescueCopies"].exists, "one copy is kept now")
+        app.buttons["Close"].tap(); usleep(900_000)
+        app.buttons["Clear selection"].tap(); usleep(900_000)
+        app.buttons["markMany"].tap(); usleep(900_000); shot("08d-mark-many")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Mark ' AND label ENDSWITH 'items'")).firstMatch.tap(); usleep(900_000)
+        shot("08e-many-marked")
+        XCTAssertTrue(app.buttons["reviewAndDelete"].exists)
+        app.buttons["Clear selection"].tap(); usleep(900_000)
         app.buttons["Review one by one"].firstMatch.tap()
         let keep = app.buttons["Keep recommended"]
         XCTAssertTrue(keep.waitForExistence(timeout: 5))
@@ -151,6 +170,29 @@ final class JourneyTests: XCTestCase {
             usleep(900_000); shot(name)
             if app.buttons["Keep all"].exists { app.buttons["Keep all"].tap() } else { break }
         }
+    }
+
+    /// Scripts/check_backup.py plays the computer meanwhile, from outside the simulator.
+    func test3CopyToComputer() throws {
+        app.launchArguments = ["-backupCodeForTesting"]
+        app.launch()
+        try XCTSkipUnless(app.tabBars.buttons["Storage"].waitForExistence(timeout: 15), "needs the journey test to have run first")
+        app.tabBars.buttons["Storage"].tap(); usleep(900_000)
+        let link = app.buttons["backupLink"]
+        for _ in 0..<5 where !(link.exists && link.isHittable) { app.swipeUp(); usleep(500_000) }
+        link.tap(); usleep(900_000)
+        XCTAssertTrue(app.staticTexts["backupCode"].waitForExistence(timeout: 10))
+        shot("40-backup")
+        let mark = app.buttons["markSent"], end = Date().addingTimeInterval(300)
+        while !mark.exists, Date() < end { sleep(3) }
+        XCTAssertTrue(mark.exists, "nothing was copied")
+        shot("41-backup-done")
+        for _ in 0..<3 where !mark.isHittable { app.swipeUp(); usleep(400_000) }
+        mark.tap()
+        XCTAssertTrue(app.buttons["reviewAndDelete"].waitForExistence(timeout: 5))
+        shot("42-backup-marked")
+        app.buttons["Clear selection"].tap()
+        sleep(12)
     }
 
     func test2ClutterScreensInDarkModeWithLargeText() throws {

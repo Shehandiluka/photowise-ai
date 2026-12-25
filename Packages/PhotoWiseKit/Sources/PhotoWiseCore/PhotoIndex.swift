@@ -101,7 +101,7 @@ public struct IndexedPhoto: Sendable, Identifiable, Hashable {
 /// The persistent index. Everything the app knows about the library lives here; photos themselves never do.
 public actor PhotoIndex {
     private let db: SQLiteConnection
-    static let schemaVersion = 2
+    static let schemaVersion = 3
 
     public init(path: String) throws {
         db = try SQLiteConnection(path: path)
@@ -116,6 +116,18 @@ public actor PhotoIndex {
         let version = try db.query("PRAGMA user_version") { $0.int(0) }.first ?? 0
         if version < 1 { try createV1(db) }
         if version < 2 { try upgradeToV2(db) }
+        if version < 3 { try upgradeToV3(db) }
+    }
+
+    /// Two more tables: small grey copies for telling copies from other shots, and what was sent to a computer.
+    private static func upgradeToV3(_ db: SQLiteConnection) throws {
+        try db.transaction {
+            try db.execute("""
+            CREATE TABLE thumbprints(asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE, pixels BLOB NOT NULL) WITHOUT ROWID;
+            CREATE TABLE backups(asset_id TEXT PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE, modified REAL, sent_at REAL NOT NULL) WITHOUT ROWID;
+            PRAGMA user_version=3;
+            """)
+        }
     }
 
     /// Adds columns and one table. Nothing that exists is changed or removed.
@@ -219,6 +231,7 @@ public actor PhotoIndex {
             for a in assets {
                 try db.run("DELETE FROM analysis WHERE asset_id=?", [.text(a.id)])
                 try db.run("DELETE FROM video_signatures WHERE asset_id=?", [.text(a.id)])
+                try db.run("DELETE FROM thumbprints WHERE asset_id=?", [.text(a.id)])
                 // A mark was made on the old picture, so it does not carry over to the new one.
                 try db.run("DELETE FROM decisions WHERE asset_id=?", [.text(a.id)])
                 try db.run("""
@@ -315,6 +328,7 @@ public actor PhotoIndex {
                         SQLValue(q), SQLValue(r.quality?.overall), SQLValue(r.quality?.has(.blurry) ?? false), SQLValue(r.faceQuality),
                         SQLValue(r.category?.rawValue), .text(id), SQLValue(r.analysisVersion), SQLValue(r.previewEdge),
                     ])
+                    if let t = r.thumbprint { try db.run("INSERT OR REPLACE INTO thumbprints(asset_id,pixels) VALUES(?,?)", [.text(id), SQLValue(t.data)]) }
                 }
             }
         }
@@ -426,12 +440,15 @@ public actor PhotoIndex {
     public func clearReviewed() throws { try db.run("DELETE FROM reviewed_groups") }
 
     /// Every exact or near group the given assets belong to, so a deletion plan can tell whether a last copy is at risk.
-    public func duplicateGroups(containing ids: Set<String>) throws -> [[String]] {
+    public func duplicateGroups(containing ids: Set<String>) throws -> [(ids: [String], keep: String?)] {
         var groupIDs = Set<String>()
         for id in ids {
             try db.query("SELECT m.group_id FROM group_members m JOIN groups g ON g.id=m.group_id WHERE m.asset_id=? AND g.type IN ('exact','near')", [.text(id)]) { groupIDs.insert($0.string(0) ?? "") }
         }
-        return try groupIDs.sorted().map { try db.query("SELECT asset_id FROM group_members WHERE group_id=?", [.text($0)]) { $0.string(0) ?? "" } }
+        return try groupIDs.sorted().map { id in
+            (try db.query("SELECT asset_id FROM group_members WHERE group_id=? ORDER BY position", [.text(id)]) { $0.string(0) ?? "" },
+             try db.query("SELECT keep_id FROM groups WHERE id=?", [.text(id)]) { $0.string(0) }.first ?? nil)
+        }
     }
 
     /// What waits for review, per type and media kind. An asset can be in several groups, so these never add up to a library total.
@@ -446,6 +463,60 @@ public actor PhotoIndex {
     }
 
     // MARK: Decisions
+
+    public func thumbprints(_ ids: [String]) throws -> [String: Thumbprint] {
+        var out: [String: Thumbprint] = [:]
+        for id in ids {
+            try db.query("SELECT pixels FROM thumbprints WHERE asset_id=?", [.text(id)]) { out[id] = $0.data(0).flatMap(Thumbprint.init(data:)) }
+        }
+        return out
+    }
+
+    // MARK: Backup to a computer
+
+    public func markSent(_ ids: [String], at date: Date = Date()) throws {
+        try db.transaction {
+            for id in ids { try db.run("INSERT OR REPLACE INTO backups(asset_id,modified,sent_at) SELECT id,modified,? FROM assets WHERE id=?", [SQLValue(date), .text(id)]) }
+        }
+    }
+
+    /// Items whose present version was sent. One edited since then counts as not sent.
+    public func sentIDs() throws -> Set<String> {
+        Set(try db.query("SELECT b.asset_id FROM backups b JOIN assets a ON a.id=b.asset_id WHERE b.modified IS a.modified") { $0.string(0) ?? "" })
+    }
+
+    private func backupClause(_ shelf: BackupShelf) -> String {
+        switch shelf {
+        case .largeVideos: return "a.kind=2 AND a.size>=\(BackupShelf.largeVideoBytes)"
+        case .videos: return "a.kind=2"
+        case .photos: return "a.kind=1 AND (a.traits & 1)=0"
+        case .screenshots: return "a.kind=1 AND (a.traits & 1)<>0"
+        case .marked: return "a.id IN (SELECT asset_id FROM decisions WHERE decision='selectedForDeletion')"
+        case .everything: return "1"
+        }
+    }
+
+    /// Hidden items stay out: they were hidden for a reason, and the computer may be someone else's.
+    public func backupTotals() throws -> [BackupShelf: (count: Int, bytes: Int64)] {
+        var out: [BackupShelf: (count: Int, bytes: Int64)] = [:]
+        for s in BackupShelf.allCases {
+            out[s] = try db.query("SELECT COUNT(*),COALESCE(SUM(a.size),0) FROM assets a WHERE a.hidden=0 AND \(backupClause(s))") { ($0.int(0), Int64($0.int(1))) }.first
+        }
+        return out
+    }
+
+    private static let backupColumns = "a.id,a.kind,a.created,a.size,a.duration,EXISTS(SELECT 1 FROM backups b WHERE b.asset_id=a.id AND b.modified IS a.modified) FROM assets a WHERE a.hidden=0"
+    private static func backupItem(_ r: SQLiteConnection.Row) -> BackupItem {
+        BackupItem(id: r.string(0) ?? "", kind: MediaKind(rawValue: r.int(1)) ?? .image, date: r.date(2), bytes: Int64(r.int(3)), duration: r.double(4), wasSent: r.bool(5))
+    }
+
+    public func backupItems(_ shelf: BackupShelf) throws -> [BackupItem] {
+        try db.query("SELECT \(Self.backupColumns) AND \(backupClause(shelf)) ORDER BY a.size DESC,a.id", [], Self.backupItem)
+    }
+
+    public func backupItems(ids: [String]) throws -> [BackupItem] {
+        try ids.compactMap { try db.query("SELECT \(Self.backupColumns) AND a.id=?", [.text($0)], Self.backupItem).first }
+    }
 
     public func setDecision(_ decision: Decision?, for ids: [String], at date: Date = Date()) throws {
         try db.transaction {
@@ -581,7 +652,7 @@ public actor PhotoIndex {
     /// Forgets everything PhotoWise has learned. Photos are not touched.
     public func eraseAll() throws {
         try db.transaction {
-            for t in ["group_members", "groups", "reviewed_groups", "decisions", "corrections", "video_signatures", "analysis", "assets", "sessions", "deletions"] { try db.run("DELETE FROM \(t)") }
+            for t in ["group_members", "groups", "reviewed_groups", "decisions", "corrections", "video_signatures", "thumbprints", "backups", "analysis", "assets", "sessions", "deletions"] { try db.run("DELETE FROM \(t)") }
         }
         try db.execute("VACUUM")
     }

@@ -8,7 +8,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "2.0.0"
+    MARKETING_VERSION: "2.1.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ""
@@ -32,6 +32,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
         NSPhotoLibraryUsageDescription: PhotoWise compares your photos and videos on this iPhone to find copies and clutter. It deletes only what you confirm.
+        NSLocalNetworkUsageDescription: PhotoWise sends the photos and videos you choose to your own computer over your Wi-Fi.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         LSApplicationQueriesSchemes: [googlephotos]
         UIBackgroundModes: [processing]

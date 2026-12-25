@@ -17,6 +17,7 @@ enum Route: Hashable {
     case privacy
     case permissions
     case deviceCheck
+    case backup
 }
 
 @MainActor @Observable
@@ -93,6 +94,7 @@ struct MainTabs: View {
         case .privacy: PrivacyView()
         case .permissions: PermissionsView()
         case .deviceCheck: DeviceCheckView()
+        case .backup: BackupView()
         }
     }
 }

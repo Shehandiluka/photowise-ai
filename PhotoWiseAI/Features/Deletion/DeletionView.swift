@@ -89,6 +89,7 @@ struct DeletionView: View {
                     Text(summary(plan)).font(.title2.bold())
                     Text("\(plan.sizesAreExact ? "" : "About ")\(plan.totalBytes.fileSizeText) selected").foregroundStyle(Theme.secondaryInk)
                 }
+                if !plan.lastCopies.isEmpty { rescue(plan) }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 4), spacing: 4) {
                     ForEach(plan.assets) { a in
                         Button { Task { await model.toggle(a.id); await check() } } label: {
@@ -129,6 +130,20 @@ struct DeletionView: View {
                 .accessibilityIdentifier("confirmDelete")
                 .padding(16)
                 .background(.bar)
+        }
+    }
+
+    /// Comes first, because this is the one mistake that Recently Deleted can't put right after 30 days.
+    private func rescue(_ plan: DeletionPlan) -> some View {
+        let best = plan.lastCopies.prefix(12).compactMap { id in plan.assets.first { $0.id == id } }
+        return Card {
+            Label("In \(plural(plan.lastCopies.count, "group")), every copy is marked", systemImage: "exclamationmark.triangle.fill").font(.headline).foregroundStyle(Theme.reject)
+            Text("Deleting them leaves you with none. Keep the best copy of each?").font(.subheadline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) { ForEach(best) { ContactFrame(asset: $0, mark: .keep).frame(width: 84, height: 84) } }
+            }
+            Button("Keep the best of each") { Task { await model.setSelected(false, plan.lastCopies); await check() } }
+                .buttonStyle(PrimaryButtonStyle()).accessibilityIdentifier("rescueCopies")
         }
     }
 

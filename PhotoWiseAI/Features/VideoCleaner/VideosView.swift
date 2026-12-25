@@ -27,6 +27,7 @@ struct VideosView: View {
                     LazyVStack(alignment: .leading, spacing: Space.m) {
                         Picker("Length", selection: $length) { ForEach(Length.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
                         Text("\(plural(shown.count, "video")), \(shown.reduce(Int64(0)) { $0 + $1.asset.fileSize }.fileSizeText)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
+                        if !recordingsOnly, !shown.isEmpty { BackupLink() }
                         if shown.isEmpty { EmptyState(symbol: "film", title: "No videos here", message: "Nothing in your library matches.").padding(.top, 40) }
                         let biggest = Double(max(1, videos?.first?.asset.fileSize ?? 1))
                         ForEach(shown) { v in

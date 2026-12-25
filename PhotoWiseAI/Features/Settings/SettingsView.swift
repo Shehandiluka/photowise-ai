@@ -30,6 +30,7 @@ struct SettingsView: View {
             } header: { Text("Scanning") } footer: { Text("Categories apply to photos scanned from now on. iOS decides when a background scan runs.") }
 
             Section {
+                NavigationLink("Copy to a computer", value: Route.backup)
                 NavigationLink("Google Photos Assistant", value: Route.googlePhotos)
                 NavigationLink(value: Route.permissions) { LabeledContent("Photo access", value: accessName) }
                 NavigationLink("Privacy", value: Route.privacy)

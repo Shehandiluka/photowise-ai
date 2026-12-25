@@ -116,6 +116,7 @@ struct GroupListView: View {
     @State private var showReviewed = false
     @State private var order = GroupOrder.savings
     @State private var minimum = MatchConfidence.low
+    @State private var isMarkingMany = false
 
     private var shown: [ReviewGroup] { (groups ?? []).filter { $0.group.level >= minimum } }
 
@@ -156,44 +157,101 @@ struct GroupListView: View {
             LazyVStack(alignment: .leading, spacing: Space.m) {
                 Text(plural(shown.count, "group")).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
                 NavigationLink(value: Route.review([type], kind, order, startAt: nil)) { Text("Review one by one") }.buttonStyle(PrimaryButtonStyle())
-                ForEach(shown) { g in
-                    NavigationLink(value: Route.review([type], kind, order, startAt: g.id)) { GroupCard(group: g) }.buttonStyle(.plain).accessibilityIdentifier("groupCard")
+                if surest.count > 1 {
+                    Button("Mark the extras in \(surest.count) surest groups") { isMarkingMany = true }.buttonStyle(QuietButtonStyle(color: Theme.keep)).accessibilityIdentifier("markMany")
                 }
+                Text("Tap a circle to mark a photo here. Tap the photo to see the group.").font(.footnote).foregroundStyle(Theme.secondaryInk)
+                ForEach(shown) { g in GroupCard(group: g, route: .review([type], kind, order, startAt: g.id)) }
             }
             .padding(Space.l)
         }
+        .confirmationDialog("Mark the extras?", isPresented: $isMarkingMany, titleVisibility: .visible) {
+            Button("Mark \(plural(manyIDs.count, "item"))") { let ids = manyIDs; Task { await model.setSelected(true, ids) } }
+        } message: { Text("One copy stays unmarked in each of \(surest.count) groups. Favorites, hidden and recent items are left out. Nothing is deleted yet, so you can look through them first.") }
+    }
+
+    /// Only copies that are identical or all but certain, with nothing marked in them so far.
+    private var surest: [ReviewGroup] {
+        guard type.countsAsDuplicate else { return [] }
+        return shown.filter { g in g.group.level >= .veryHigh && !g.items.contains { model.isSelected($0.id) } && !model.settings.policy.suggestedSelection(in: g).isEmpty }
+    }
+    private var manyIDs: [String] {
+        let groups = surest, keep = Set(groups.compactMap(\.group.recommendedKeepIdentifier))
+        return Array(Set(groups.flatMap { model.settings.policy.suggestedSelection(in: $0) }).subtracting(keep))
     }
 }
 
+/// One group in the list. A tap on a photo opens the group, a tap on its corner marks the photo right here.
 private struct GroupCard: View {
     let group: ReviewGroup
+    let route: Route
     @Environment(AppModel.self) private var model
+    private static let most = 6
+
+    private var shown: [ReviewItem] { Array(group.items.prefix(Self.most)) }
+    private var marked: Int { group.items.filter { model.isSelected($0.id) }.count }
+    private var suggestion: [String] { model.settings.policy.suggestedSelection(in: group) }
 
     var body: some View {
         Card(spacing: Space.s) {
-            HStack(spacing: 3) {
-                ForEach(group.items.prefix(3)) { item in
-                    ContactFrame(asset: item.asset, mark: model.isSelected(item.id) ? .reject : .none)
-                        .aspectRatio(group.items.count == 2 ? 1.05 : 0.8, contentMode: .fit)
-                        .overlay {
-                            if item.id == group.items.prefix(3).last?.id, group.items.count > 3 {
-                                Text("+\(group.items.count - 3)").font(.title3.bold()).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.45)).clipShape(.rect(cornerRadius: Radius.photo))
-                            }
-                        }
-                }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: group.items.count == 2 || group.items.count == 4 ? 2 : 3), spacing: 3) {
+                ForEach(shown) { picture($0) }
             }
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(plural(group.items.count, group.group.kind == .video ? "video" : "photo") + ", " + group.items.reduce(Int64(0)) { $0 + $1.asset.fileSize }.fileSizeText).font(.subheadline.weight(.semibold))
-                    Text(group.items.first?.asset.creationDate?.formatted(date: .abbreviated, time: .omitted) ?? "No date").font(.footnote).foregroundStyle(Theme.secondaryInk)
+            NavigationLink(value: route) {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(plural(group.items.count, group.group.kind == .video ? "video" : "photo") + ", " + group.items.reduce(Int64(0)) { $0 + $1.asset.fileSize }.fileSizeText).font(.subheadline.weight(.semibold))
+                        Text(group.items.first?.asset.creationDate?.formatted(date: .abbreviated, time: .omitted) ?? tr("No date")).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                    }
+                    Spacer()
+                    ConfidenceTag(level: group.group.level)
                 }
-                Spacer()
-                ConfidenceTag(level: group.group.level)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain).accessibilityIdentifier("groupCard")
+            if marked == group.items.count {
+                Notice(symbol: "exclamationmark.triangle", text: tr("All of them are marked. None would be left in your library."))
+                if let keep = group.group.recommendedKeepIdentifier { Button("Keep the best one") { set(false, [keep]) }.buttonStyle(QuietButtonStyle(color: Theme.keep)) }
+            } else if marked > 0 {
+                Button("Unmark all") { set(false, group.items.map(\.id)) }.buttonStyle(QuietButtonStyle())
+            } else if !suggestion.isEmpty {
+                Button("Keep the best, mark \(suggestion.count)") { set(true, suggestion) }.buttonStyle(QuietButtonStyle(color: Theme.keep)).accessibilityIdentifier("keepBest")
             }
         }
         .foregroundStyle(Theme.ink)
-        .accessibilityElement(children: .combine)
+        .sensoryFeedback(.selection, trigger: marked)
     }
+
+    private func picture(_ item: ReviewItem) -> some View {
+        let isMarked = model.isSelected(item.id), isMore = item.id == shown.last?.id && group.items.count > Self.most
+        let isBest = item.id == group.group.recommendedKeepIdentifier
+        return NavigationLink(value: route) {
+            ContactFrame(asset: item.asset, mark: isMarked ? .reject : marked > 0 && isBest ? .keep : .none)
+                .aspectRatio(group.items.count == 2 ? 1.05 : 0.9, contentMode: .fit)
+                .overlay {
+                    if isMore {
+                        Text("+\(group.items.count - Self.most + 1)").font(.title3.bold()).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.5)).clipShape(.rect(cornerRadius: Radius.photo))
+                    }
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(item.asset.accessibilityText)
+        .overlay(alignment: .topTrailing) {
+            if !isMore {
+                Button { set(!isMarked, [item.id]) } label: {
+                    Image(systemName: isMarked ? "xmark.circle.fill" : "circle").font(.title3.weight(.semibold))
+                        .foregroundStyle(.white, isMarked ? Theme.rejectFill : .clear)
+                        .shadow(color: .black.opacity(0.7), radius: 2)
+                        .frame(width: 46, height: 46).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isMarked ? tr("Unmark") : tr("Mark for deletion")).accessibilityValue(item.asset.dateText)
+                .accessibilityIdentifier("markInList")
+            }
+        }
+    }
+
+    private func set(_ marked: Bool, _ ids: [String]) { Task { await model.setSelected(marked, ids) } }
 }
 
 /// Words, not a percentage: likeness is never proof that two files are the same.

@@ -11,6 +11,8 @@ enum Theme {
     static let secondaryInk = dynamic(0x52635F, 0x9DB0AB)
     static let keep = dynamic(0x0B6E58, 0x4CD0AD)
     static let reject = dynamic(0xC72E22, 0xFF7466)
+    /// Red behind a white symbol, on top of a photo.
+    static let rejectFill = Color(red: 0.82, green: 0.18, blue: 0.13)
     static let caution = dynamic(0x8F5E00, 0xF2BD4B)
     static let video = dynamic(0x3D5BA9, 0x93AEF5)
     /// Text and icons on top of `keep` or `reject`.

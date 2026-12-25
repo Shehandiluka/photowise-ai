@@ -20,6 +20,8 @@ public struct DeletionPlan: Sendable, Equatable {
     public var changed: [String]
     /// How many are in an album the user made. Deleting a copy takes it out of that album too.
     public var inAlbums: Int = 0
+    /// For each group that would lose every copy, the one most worth keeping.
+    public var lastCopies: [String] = []
 
     public var totalBytes: Int64 { assets.reduce(0) { $0 + $1.fileSize } }
     public var sizesAreExact: Bool { assets.allSatisfy(\.isFileSizeExact) }
@@ -94,9 +96,10 @@ public actor DeletionManager {
         if let n = counts[.hidden] { warnings.append(.hidden(n)) }
         if let n = counts[.recent] { warnings.append(.recent(n)) }
         let selected = Set(assets.map(\.id))
-        let emptied = try await index.duplicateGroups(containing: selected).filter { Set($0).isSubset(of: selected) }.count
-        if emptied > 0 { warnings.append(.lastCopies(emptied)) }
+        let emptied = try await index.duplicateGroups(containing: selected).filter { Set($0.ids).isSubset(of: selected) }
+        if !emptied.isEmpty { warnings.append(.lastCopies(emptied.count)) }
         var plan = DeletionPlan(assets: assets, warnings: warnings, missing: missing, notDeletable: locked, changed: changed)
+        plan.lastCopies = Array(Set(emptied.compactMap { $0.keep ?? $0.ids.first })).sorted()
         plan.inAlbums = await library.countInUserAlbums(assets.map(\.id))
         return plan
     }

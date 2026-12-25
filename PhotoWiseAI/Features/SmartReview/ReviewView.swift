@@ -120,6 +120,10 @@ struct ReviewView: View {
                 pictures(g)
                 Button { comparing = g } label: { Label("Compare up close", systemImage: "arrow.up.left.and.arrow.down.right") }.buttonStyle(QuietButtonStyle())
                 if g.group.level < .high { Notice(symbol: "hand.tap", text: "PhotoWise isn’t sure about this one. Tap each photo you want to delete.") }
+                if g.group.type.countsAsDuplicate, g.items.allSatisfy({ model.isSelected($0.id) }) {
+                    Notice(symbol: "exclamationmark.triangle", text: tr("All of them are marked. None would be left in your library."), color: Theme.reject)
+                    if let keep = g.group.recommendedKeepIdentifier { Button("Keep the best one") { Task { await model.setSelected(false, [keep]) } }.buttonStyle(QuietButtonStyle(color: Theme.keep)) }
+                }
                 if let note { Notice(symbol: "shield", text: note, color: Theme.keep) }
                 if g.group.kind == .video { FrameComparison(items: g.items) }
                 why(g)

@@ -16,6 +16,7 @@ struct StorageView: View {
                     originals
                     location
                     device
+                    BackupLink()
                     savings
                     if model.years.count > 1 { YearCard(years: model.years) }
                     if !biggest.isEmpty { largest }

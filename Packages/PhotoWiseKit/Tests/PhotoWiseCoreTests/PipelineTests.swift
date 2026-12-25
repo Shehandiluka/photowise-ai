@@ -278,6 +278,8 @@ final class DeletionTests: XCTestCase {
         let (lib, _, m) = try await setup([makeAsset("a", favorite: true), makeAsset("b"), recent], groups: [exact(["a", "b"])])
         let plan = try await m.plan(for: ["a", "b", "new"])
         XCTAssertEqual(Set(plan.warnings), [.favorites(1), .recent(1), .lastCopies(1)])
+        XCTAssertEqual(plan.lastCopies.count, 1, "one copy to rescue per emptied group")
+        XCTAssertTrue(plan.assets.contains { $0.id == plan.lastCopies.first })
         await XCTAssertThrowsAsync(DeletionError.warningsNotAcknowledged) { try await m.execute(plan, confirmation: .init(userConfirmed: plan, acknowledging: [.favorites(1)])) }
         let calls = await lib.deleteCalls
         XCTAssertEqual(calls, 0)

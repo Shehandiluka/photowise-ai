@@ -139,7 +139,7 @@ public enum PhotoCategory: String, Sendable, Codable, CaseIterable, Identifiable
 
 public struct ImageAnalysisRecord: Sendable, Hashable {
     /// Bump when an algorithm changes so existing results are recomputed.
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public var assetIdentifier: String
     public var perceptualHash: UInt64?
@@ -153,6 +153,8 @@ public struct ImageAnalysisRecord: Sendable, Hashable {
     public var category: PhotoCategory?
     /// Long edge in pixels of the preview that was analysed. Small ones hide the differences between photos.
     public var previewEdge: Int?
+    /// Kept in its own table and read only when two pictures have to be told apart.
+    public var thumbprint: Thumbprint?
     public var analysisVersion: Int
 
     public init(
