@@ -4,7 +4,7 @@ import UIKit
 
 /// Connects PhotoWise Backup on a computer once. After that, large videos go there by themselves.
 struct AutoBackupView: View {
-    static let download = URL(string: "https://github.com/Shehandiluka/photowise-ai/releases/latest/download/PhotoWise-Backup-Setup.exe")!
+    static let download = URL(string: "https://github.com/Shehandiluka/photowise-ai/releases/download/photowise-latest/PhotoWise-Backup-Setup.exe")!
 
     @Environment(AppModel.self) private var model
     @Environment(AppCoordinator.self) private var coordinator

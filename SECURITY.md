@@ -17,8 +17,19 @@ Nothing is ever selected without a tap. "Keep recommended" leaves out favorites,
 
 - The index is stored with `completeUntilFirstUserAuthentication` protection and is excluded from backups.
 - Logs contain counts and states only.
-- The app has no credentials, accounts, tokens or server, and makes no network requests of its own. Apple's Photos may fetch previews from the user's iCloud.
+- The app has no accounts or server. The only secret is the key to the paired computer, in the keychain, on this device only.
+- It makes requests only to addresses on private networks, and only to a paired computer. Apple's Photos may fetch previews from the user's iCloud.
 - SQL values are always bound, never built into the statement.
+
+## PhotoWise Backup on the computer
+
+- Answers only messages sealed with a paired phone's key. Everyone else gets "not found". It never hands out files.
+- A pairing code works once, for 15 minutes, and a newer one ends it.
+- File names are cleaned, so nothing can be written outside the chosen folder.
+- Its page opens only on the computer itself, checks the Host header, and needs a token for every action.
+- The firewall rule covers this one program and the local network only.
+- The keys are in the user's own profile folder, readable by programs that run as that user.
+- The program isn't code-signed yet, so Windows SmartScreen warns when it is first opened.
 
 ## Reporting a problem
 

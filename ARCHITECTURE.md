@@ -54,6 +54,19 @@ over all pairs runs in blocks through Accelerate (`SimilaritySearch`).
 `BackupServer` in the core speaks HTTP, checks the code and writes ZIP as a stream. `BackupService` in the app gives it a
 `NWListener`, and `PhotoKitBackupSource` the files. Reading waits for the network, so a large video never fills the memory.
 
+## Automatic backup
+
+A small Go program in `Desktop/` runs on the user's Windows computer. The phone finds it, asks what is missing and sends that.
+
+- **Pairing.** The computer's QR code carries a random 256-bit key, so the key never crosses the network. The link opens PhotoWise, which asks first.
+- **Sealing.** Each message is AES-256-GCM under that key, bound to its purpose. An answer is bound to its question, so an old "saved" can't be replayed. Plain HTTP below it, since nobody could check a certificate for a home computer.
+- **Pieces.** Videos go in 8 MB pieces, straight from Photos and without a copy on the phone. What arrived stays, so any later run goes on from there.
+- **Verified.** The computer reads the finished file back from its disk and compares SHA-256 with the phone's. Only then is it named, dated and called saved. It never writes over a file.
+- **The computer is asked each time.** "On your computer" always means the file is there now, not that it once was.
+- **Starting.** iOS starts no app when a Wi-Fi is joined, so a Shortcuts automation runs `BackUpVideosIntent`. From iOS 27 `LongRunningIntent` gives it the time it needs; before that it has 30 seconds per start. Opening the app and charging are further chances.
+
+`AutoBackup` in the core holds the rules and knows neither network nor cryptography. `SealedLink` adds both.
+
 ## Pictures
 
 `ImagePipeline` in the core decides what to ask for and when a picture is good enough. `PhotoKitImageFetcher` only passes
@@ -68,4 +81,4 @@ requests to PhotoKit. There are three levels: grid, review and full screen. View
 - **The feature-print model is checked before it is trusted.** The iOS simulator returns the same vector for every image. The app compares two very different pictures once per launch and turns similar photos off if they come out alike.
 - **File size.** PhotoKit has no documented size property. The app probes the `fileSize` key on `PHAssetResource` and shows an estimate, labelled as one, if it is missing. **This is the one undocumented detail in the app.**
 - **Screen recordings** are recognised by ReplayKit's file name, since iOS 17 has no public flag for them.
-- **No third-party dependencies.**
+- **No third-party dependencies in the app.** The Windows program uses one, for drawing the QR code (MIT, in `Desktop/vendor`).

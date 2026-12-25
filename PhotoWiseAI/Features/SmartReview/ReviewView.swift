@@ -231,11 +231,16 @@ private struct ReviewCell: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.asset.accessibilityText + ", \(item.asset.dimensionsText)" + (isRecommended ? ", " + tr("recommended to keep") : ""))
+        .accessibilityLabel(spokenName)
         .accessibilityValue(isRejected ? "Marked for deletion" : "Not marked")
         .accessibilityHint(isRejected ? "Double tap to unmark" : "Double tap to mark for deletion")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reviewCell")
+    }
+
+    private var spokenName: String {
+        let name = "\(item.asset.accessibilityText), \(item.asset.dimensionsText)"
+        return isRecommended ? "\(name), \(tr("recommended to keep"))" : name
     }
 
     private var facts: some View {

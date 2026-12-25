@@ -4,7 +4,7 @@ Checked in the code and in the published IPA.
 
 | Question | Answer | Checked by |
 |---|---|---|
-| Are photos or data sent anywhere? | Only to your own computer, when you open *Copy to a computer* and enter the code there. Nothing goes to Swift Labs or anyone else | Code search. The only web addresses in the app are Google Photos pages and help |
+| Are photos or data sent anywhere? | Only to your own computer, when you open *Copy to a computer* and enter the code there. Nothing goes to Swift Labs or anyone else. *Automatic backup* sends large videos to the one computer the user paired | Code search. The only web addresses in the app are Google Photos pages and help |
 | Ads, analytics, tracking, outside AI? | None. No third-party code | No dependencies in `project.yml` |
 | What does it use the internet for? | Photos may fetch previews from the user's own iCloud | `NetworkPolicy.swift` |
 | Accounts or passwords? | None | |
@@ -22,3 +22,5 @@ Wi-Fi during a scan. The privacy page, settings and documents say so, and it can
 **New in 2.1.** The 48-pixel copies, and a small web server that runs only while its screen is open. iOS may ask for access to the local network.
 
 The accuracy tests used public pictures from Open Images. No user's photos were used, and those pictures aren't in the repository.
+
+**New in 2.2.** *Automatic backup* runs without a tap once it is set up. It is off until a computer is paired, sends only videos of 100 MB or more, only on Wi-Fi, only to that computer, and encrypted. Hidden videos are left out.
