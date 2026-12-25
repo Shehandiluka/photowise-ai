@@ -7,9 +7,9 @@ enum CloudPreviews: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .never: return "Never"
-        case .wifi: return "On Wi-Fi only"
-        case .always: return "On Wi-Fi and mobile data"
+        case .never: return tr("Never")
+        case .wifi: return tr("On Wi-Fi only")
+        case .always: return tr("On Wi-Fi and mobile data")
         }
     }
 }

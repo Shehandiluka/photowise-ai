@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let model: AppModel
 
     override init() {
+        PadBundle.installIfNeeded()
         #if DEBUG
         // UI tests start from a clean slate. Photos are never touched.
         if ProcessInfo.processInfo.arguments.contains("-resetForTesting") {

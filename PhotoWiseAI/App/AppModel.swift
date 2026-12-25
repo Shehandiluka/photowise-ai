@@ -149,11 +149,11 @@ final class AppModel {
                 lastSummary = try await engine.scan(options) { p in Task { @MainActor [weak self] in self?.receive(p) } }
                 Log.scan.info("Scan finished, whole library: \(self.lastSummary?.coversWholeLibrary ?? false)")
             } catch is CancellationError {
-                scanMessage = resumeWhenActive ? nil : "Scan stopped. Everything finished so far is saved."
+                scanMessage = resumeWhenActive ? nil : tr("Scan stopped. Everything finished so far is saved.")
             } catch ScanError.libraryLooksEmpty {
-                scanMessage = "Photos returned an empty library, so nothing was changed. Try again in a moment. If it really is empty, erase the index in Settings."
+                scanMessage = tr("Photos returned an empty library, so nothing was changed. Try again in a moment. If it really is empty, erase the index in Settings.")
             } catch ScanError.noAccess {
-                scanMessage = "PhotoWise can’t see your photos. Check access in Settings."
+                scanMessage = tr("PhotoWise can’t see your photos. Check access in Settings.")
             } catch {
                 report(error)
             }
@@ -299,9 +299,9 @@ final class AppModel {
     func report(_ error: Error) {
         Log.app.error("\(String(describing: error), privacy: .public)")
         if (error as? DatabaseError)?.isDiskFull == true {
-            scanMessage = "This iPhone is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept."
+            scanMessage = tr("This iPhone is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept.")
         } else {
-            scanMessage = "Something went wrong: \(error.localizedDescription)"
+            scanMessage = tr("Something went wrong: \(error.localizedDescription)")
         }
     }
 }

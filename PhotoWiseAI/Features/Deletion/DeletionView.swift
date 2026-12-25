@@ -51,7 +51,7 @@ struct DeletionView: View {
                 case .ready(let plan): review(plan)
                 case .deleting: ProgressView("Waiting for iOS")
                 case .done(let report, let before, let after): result(report, before, after)
-                case .failed(let message): EmptyState(symbol: "exclamationmark.triangle", title: "Nothing was deleted", message: message, actionTitle: "Check again") { Task { await check() } }
+                case .failed(let message): EmptyState(symbol: "exclamationmark.triangle", title: tr("Nothing was deleted"), message: message, actionTitle: tr("Check again")) { Task { await check() } }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,11 +72,11 @@ struct DeletionView: View {
         acknowledged = []
         do {
             let plan = try await model.deletionManager().plan(for: model.selection)
-            phase = plan.assets.isEmpty ? .failed("None of the marked photos can be deleted. They may be gone already, or synced from a computer.") : .ready(plan)
+            phase = plan.assets.isEmpty ? .failed(tr("None of the marked photos can be deleted. They may be gone already, or synced from a computer.")) : .ready(plan)
         } catch DeletionError.nothingSelected {
             dismiss()
         } catch DeletionError.noAccess {
-            phase = .failed("PhotoWise no longer has access to your photos. Turn it on in iOS Settings.")
+            phase = .failed(tr("PhotoWise no longer has access to your photos. Turn it on in iOS Settings."))
         } catch {
             phase = .failed(error.localizedDescription)
         }
@@ -153,19 +153,19 @@ struct DeletionView: View {
 
     private func text(_ w: DeletionWarning) -> String {
         switch w {
-        case .favorites(let n): return "Delete \(plural(n, "favorite")) too"
-        case .hidden(let n): return "Delete \(plural(n, "hidden item")) too"
-        case .recent(let n): return "Delete \(plural(n, "item")) taken in the last \(model.settings.recentDays) days, or with no date"
-        case .lastCopies(let n): return "Delete every copy in \(plural(n, "group")). No version will be left in this library"
+        case .favorites(let n): return tr("Delete \(plural(n, "favorite")) too")
+        case .hidden(let n): return tr("Delete \(plural(n, "hidden item")) too")
+        case .recent(let n): return tr("Delete \(plural(n, "item")) taken in the last \(model.settings.recentDays) days, or with no date")
+        case .lastCopies(let n): return tr("Delete every copy in \(plural(n, "group")). No version will be left in this library")
         }
     }
 
     @ViewBuilder
     private func dropped(_ plan: DeletionPlan) -> some View {
-        if plan.inAlbums > 0 { Notice(symbol: "rectangle.stack", text: "\(plural(plan.inAlbums, "item is", "items are")) in an album you made. Other copies won’t take their place there.") }
-        if !plan.missing.isEmpty { Notice(symbol: "questionmark.folder", text: "\(plural(plan.missing.count, "marked item")) already gone from your library.") }
-        if !plan.notDeletable.isEmpty { Notice(symbol: "lock", text: "\(plural(plan.notDeletable.count, "item")) can’t be deleted here, usually because a computer synced them.") }
-        if !plan.changed.isEmpty { Notice(symbol: "pencil", text: "\(plural(plan.changed.count, "item")) changed since the scan, so left out. Scan again to include them.") }
+        if plan.inAlbums > 0 { Notice(symbol: "rectangle.stack", text: tr("\(plural(plan.inAlbums, "item is", "items are")) in an album you made. Other copies won’t take their place there.")) }
+        if !plan.missing.isEmpty { Notice(symbol: "questionmark.folder", text: tr("\(plural(plan.missing.count, "marked item")) already gone from your library.")) }
+        if !plan.notDeletable.isEmpty { Notice(symbol: "lock", text: tr("\(plural(plan.notDeletable.count, "item")) can’t be deleted here, usually because a computer synced them.")) }
+        if !plan.changed.isEmpty { Notice(symbol: "pencil", text: tr("\(plural(plan.changed.count, "item")) changed since the scan, so left out. Scan again to include them.")) }
     }
 
     private func delete(_ plan: DeletionPlan) {

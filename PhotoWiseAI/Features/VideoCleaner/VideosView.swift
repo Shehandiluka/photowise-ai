@@ -25,10 +25,10 @@ struct VideosView: View {
             if videos == nil { ProgressView() } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: Space.m) {
-                        Picker("Length", selection: $length) { ForEach(Length.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented)
+                        Picker("Length", selection: $length) { ForEach(Length.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)) } }.pickerStyle(.segmented)
                         Text("\(plural(shown.count, "video")), \(shown.reduce(Int64(0)) { $0 + $1.asset.fileSize }.fileSizeText)").font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
                         if !recordingsOnly, !shown.isEmpty { BackupLink() }
-                        if shown.isEmpty { EmptyState(symbol: "film", title: "No videos here", message: "Nothing in your library matches.").padding(.top, 40) }
+                        if shown.isEmpty { EmptyState(symbol: "film", title: tr("No videos here"), message: tr("Nothing in your library matches.")).padding(.top, 40) }
                         let biggest = Double(max(1, videos?.first?.asset.fileSize ?? 1))
                         ForEach(shown) { v in
                             HStack(spacing: Space.xs) {
@@ -52,7 +52,7 @@ struct VideosView: View {
         .foregroundStyle(Theme.ink)
         .navigationTitle(recordingsOnly ? "Screen recordings" : "Large videos")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { Menu("Sort", systemImage: "arrow.up.arrow.down") { Picker("Order", selection: $order) { ForEach(Order.allCases, id: \.self) { Text($0.rawValue) } } } }
+        .toolbar { Menu("Sort", systemImage: "arrow.up.arrow.down") { Picker("Order", selection: $order) { ForEach(Order.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue)) } } } }
         .task(id: model.revision) {
             do { videos = try await model.index.list(recordingsOnly ? .screenRecordings : .videosBySize, limit: 20_000) } catch { model.report(error) }
         }
@@ -72,7 +72,7 @@ private struct VideoRow: View {
                 Text(video.asset.sizeText).font(.smallFigure).lineLimit(1).minimumScaleFactor(0.7)
                 Capsule().fill(Theme.sunken).frame(height: 5)
                     .overlay(alignment: .leading) { GeometryReader { g in Capsule().fill(Theme.video).frame(width: max(4, g.size.width * share)) } }
-                Text([video.asset.resolutionName, video.asset.bitrateMbps.map { "\(Int($0.rounded())) Mbps" }].compactMap { $0 }.joined(separator: ", "))
+                Text([video.asset.resolutionName, video.asset.bitrateMbps.map { tr("\(Int($0.rounded())) Mbps") }].compactMap { $0 }.joined(separator: ", "))
                 Text(video.asset.dateText)
             }
             .font(.caption).foregroundStyle(Theme.secondaryInk)
@@ -112,9 +112,9 @@ private struct VideoDetailView: View {
                         LabeledContent("Size", value: video.asset.sizeText)
                         LabeledContent("Length", value: video.asset.durationText)
                         LabeledContent("Resolution", value: "\(video.asset.resolutionName), \(video.asset.dimensionsText)")
-                        if let b = video.asset.bitrateMbps { LabeledContent("Bit rate", value: "\(b.formatted(.number.precision(.fractionLength(1)))) Mbps") }
+                        if let b = video.asset.bitrateMbps { LabeledContent("Bit rate", value: tr("\(b.formatted(.number.precision(.fractionLength(1)))) Mbps")) }
                         LabeledContent("Recorded", value: video.asset.dateText)
-                        LabeledContent("Original", value: video.asset.isCloudOnly.map { $0 ? "In iCloud when last checked" : "On this iPhone when last checked" } ?? "Not checked")
+                        LabeledContent("Original", value: video.asset.isCloudOnly.map { $0 ? tr("In iCloud when last checked") : tr("On this iPhone when last checked") } ?? tr("Not checked"))
                     }
                     Button(model.isSelected(video.id) ? "Unmark" : "Mark for deletion") { Task { await model.toggle(video.id) } }
                         .buttonStyle(QuietButtonStyle(color: model.isSelected(video.id) ? Theme.ink : Theme.reject))

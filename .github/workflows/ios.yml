@@ -12,7 +12,7 @@ concurrency: { group: photowise-app, cancel-in-progress: true }
 jobs:
   app:
     runs-on: macos-15
-    timeout-minutes: 100
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest stable Xcode
@@ -28,6 +28,7 @@ jobs:
           xcrun simctl list devices | grep "$SIM"
           xcodebuild build-for-testing -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO > build.log 2>&1 \
             || { grep -E "error:" build.log | sort -u | head -60; tail -20 build.log; exit 1; }
+          python3 Scripts/sinhala.py --check build/Build/Intermediates.noindex
           grep -E "warning:" build.log | grep -v "Metadata extraction" | sort -u | head -30 || true
           echo "SIM=$SIM" >> $GITHUB_ENV
       - name: Fill the simulator's photo library
@@ -56,6 +57,11 @@ jobs:
           wait $CLIENT || FAILED=1
           cat backup-client.log; unzip -tq /tmp/backup0.zip; ditto -x -k /tmp/backup0.zip /tmp/backup-ditto && find /tmp/backup-ditto -type f | wc -l
           test -z "$FAILED"
+      - name: Sinhala
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/JourneyTests/test4Sinhala -resultBundlePath sinhala.xcresult 2>&1 | tee sinhala.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
       - name: Dark mode and large text
         if: always() && env.SIM != ''
         run: |
@@ -88,14 +94,23 @@ jobs:
           set -o pipefail
           xcrun simctl uninstall "$SIM" com.swiftlabslk.photowiseai
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/ResilienceTests/test4LimitedAccess -resultBundlePath limited.xcresult 2>&1 | tee limited.log | grep -E "error:|RESILIENCE|DEVICECHECK|Test Case.*(passed|failed|skipped)|Executed"
+      - name: iPad
+        if: always() && env.SIM != ''
+        run: |
+          set -o pipefail
+          xcrun simctl shutdown "$SIM"
+          PAD=$(xcrun simctl list devices available | grep -E 'iPad (Pro 13|Pro 11|Air 11)' | tail -1 | grep -Eo '[0-9A-F-]{36}')
+          xcrun simctl boot "$PAD"; xcrun simctl bootstatus "$PAD" -b
+          for f in TestAssets/*; do xcrun simctl addmedia "$PAD" "$f"; done
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$PAD" -derivedDataPath build -only-testing:UITests/JourneyTests/test5Pad -resultBundlePath pad.xcresult 2>&1 | tee pad.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
       - name: Export screenshots
         if: always() && env.SIM != ''
         run: |
-          for r in ui backup dark integration kill check refused limited; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
+          for r in ui backup sinhala pad dark integration kill check refused limited; do xcrun xcresulttool export attachments --path $r.xcresult --output-path shots-$r || true; done
           python3 - <<'PY'
           import json, os, shutil, re
           os.makedirs("screens", exist_ok=True)
-          for d in ["shots-" + r for r in ("ui", "backup", "dark", "integration", "kill", "check", "refused", "limited")]:
+          for d in ["shots-" + r for r in ("ui", "backup", "sinhala", "pad", "dark", "integration", "kill", "check", "refused", "limited")]:
               if not os.path.exists(d + "/manifest.json"): continue
               for t in json.load(open(d + "/manifest.json")):
                   for a in t["attachments"]:

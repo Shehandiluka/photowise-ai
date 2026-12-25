@@ -12,7 +12,7 @@ struct CleanView: View {
                 if !model.access.canRead { AccessNeeded() } else if !model.hasLoaded { Skeleton() } else if !model.hasScanned { ScanCard() } else {
                     if model.isScanning { ScanningCard() }
                     if sections.allSatisfy(\.items.isEmpty) {
-                        EmptyState(symbol: "checkmark.circle", title: "All clear", message: "No category has anything in it.", actionTitle: "Show empty categories") { hidesEmpty = false }
+                        EmptyState(symbol: "checkmark.circle", title: tr("All clear"), message: tr("No category has anything in it."), actionTitle: tr("Show empty categories")) { hidesEmpty = false }
                     }
                     ForEach(sections.filter { !$0.items.isEmpty }, id: \.title) { section in
                         VStack(alignment: .leading, spacing: Space.m) {
@@ -48,30 +48,30 @@ struct CleanView: View {
     private var sections: [(title: String, items: [Item])] {
         func group(_ id: String, _ type: GroupType, _ kind: MediaKind?, _ title: String, _ symbol: String, _ detail: String) -> Item {
             let w = model.waiting([type], kind)
-            let size = type.countsAsDuplicate && w.extra > 0 ? "\(w.extra.fileSizeText) in extras" : plural(w.items, "item")
-            return Item(id: id, title: title, symbol: symbol, detail: detail, count: w.groups, unit: w.groups == 1 ? "group" : "groups", size: size, route: .groups(type, kind), color: kind == .video ? Theme.video : Theme.keep)
+            let size = type.countsAsDuplicate && w.extra > 0 ? tr("\(w.extra.fileSizeText) in extras") : plural(w.items, "item")
+            return Item(id: id, title: title, symbol: symbol, detail: detail, count: w.groups, unit: tr(w.groups == 1 ? "group" : "groups"), size: size, route: .groups(type, kind), color: kind == .video ? Theme.video : Theme.keep)
         }
         func items(_ id: String, _ title: String, _ symbol: String, _ detail: String, _ count: Int, _ bytes: Int64, _ route: Route, _ color: Color = Theme.keep) -> Item {
-            Item(id: id, title: title, symbol: symbol, detail: detail, count: count, unit: count == 1 ? "item" : "items", size: bytes.fileSizeText, route: route, color: color)
+            Item(id: id, title: title, symbol: symbol, detail: detail, count: count, unit: tr(count == 1 ? "item" : "items"), size: bytes.fileSizeText, route: route, color: color)
         }
         let s = model.stats, documents = model.categories[.document] ?? (0, 0)
         let all: [(String, [Item])] = [
-            ("Copies", [
-                group("exact", .exact, nil, "Exact duplicates", "doc.on.doc", "Identical, byte for byte"),
-                group("near", .near, .image, "Near duplicates", "square.on.square", "One photo, resized or saved again"),
-                group("nearVideos", .near, .video, "Duplicate videos", "film.stack", "Same length, matching frames"),
+            (tr("Copies"), [
+                group("exact", .exact, nil, tr("Exact duplicates"), "doc.on.doc", tr("Identical, byte for byte")),
+                group("near", .near, .image, tr("Near duplicates"), "square.on.square", tr("One photo, resized or saved again")),
+                group("nearVideos", .near, .video, tr("Duplicate videos"), "film.stack", tr("Same length, matching frames")),
             ]),
-            ("Same moment", [
-                group("burst", .burst, nil, "Bursts", "square.stack.3d.down.right", "Shots within seconds"),
-                group("similar", .similar, .image, "Similar photos", "rectangle.on.rectangle.angled", model.canFindSimilar ? "Different takes of one scene" : "Not available on this device"),
-                group("similarVideos", .similar, .video, "Similar videos", "video.badge.ellipsis", "Alike at first sight only"),
+            (tr("Same moment"), [
+                group("burst", .burst, nil, tr("Bursts"), "square.stack.3d.down.right", tr("Shots within seconds")),
+                group("similar", .similar, .image, tr("Similar photos"), "rectangle.on.rectangle.angled", model.canFindSimilar ? tr("Different takes of one scene") : tr("Not available on this device")),
+                group("similarVideos", .similar, .video, tr("Similar videos"), "video.badge.ellipsis", tr("Alike at first sight only")),
             ]),
-            ("Clutter", [
-                items("screenshots", "Screenshots", "camera.viewfinder", "Saved from your screen", s.screenshots, s.screenshotBytes, .screenshots),
-                items("blurry", "Blurry photos", "drop.halffull", "Soft across the whole frame", s.blurry, model.blurryBytes, .blurry),
-                items("documents", "Documents", "doc.text", "Papers and pages", documents.count, documents.bytes, .category(.document)),
-                items("videos", "Large videos", "film", "All videos, biggest first", s.videos, s.videoBytes, .videos(recordingsOnly: false), Theme.video),
-                items("recordings", "Screen recordings", "record.circle", "Recorded from your screen", model.screenRecordings.count, model.screenRecordings.bytes, .videos(recordingsOnly: true), Theme.video),
+            (tr("Clutter"), [
+                items("screenshots", tr("Screenshots"), "camera.viewfinder", tr("Saved from your screen"), s.screenshots, s.screenshotBytes, .screenshots),
+                items("blurry", tr("Blurry photos"), "drop.halffull", tr("Soft across the whole frame"), s.blurry, model.blurryBytes, .blurry),
+                items("documents", tr("Documents"), "doc.text", tr("Papers and pages"), documents.count, documents.bytes, .category(.document)),
+                items("videos", tr("Large videos"), "film", tr("All videos, biggest first"), s.videos, s.videoBytes, .videos(recordingsOnly: false), Theme.video),
+                items("recordings", tr("Screen recordings"), "record.circle", tr("Recorded from your screen"), model.screenRecordings.count, model.screenRecordings.bytes, .videos(recordingsOnly: true), Theme.video),
             ]),
         ]
         return all.map { ($0.0, $0.1.filter { !hidesEmpty || $0.count > 0 }) }
@@ -124,18 +124,18 @@ struct GroupListView: View {
         Group {
             if groups != nil {
                 if shown.isEmpty {
-                    EmptyState(symbol: "checkmark.circle", title: "Nothing waiting", message: minimum > .low ? "No group is this certain. Change the filter to see the rest." : "No group here needs a decision.")
+                    EmptyState(symbol: "checkmark.circle", title: tr("Nothing waiting"), message: minimum > .low ? tr("No group is this certain. Change the filter to see the rest.") : tr("No group here needs a decision."))
                 } else { list }
             } else { ProgressView() }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .screenBackground()
+        .screenBackground(isWide: true)
         .foregroundStyle(Theme.ink)
-        .navigationTitle(kind == .video ? (type == .near ? "Duplicate videos" : "Similar videos") : type.title)
+        .navigationTitle(kind == .video ? (type == .near ? tr("Duplicate videos") : tr("Similar videos")) : trCore(type.title))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Menu("Sort and filter", systemImage: "line.3.horizontal.decrease") {
-                Picker("Order", selection: $order) { ForEach(GroupOrder.allCases) { Text($0.title).tag($0) } }
+                Picker("Order", selection: $order) { ForEach(GroupOrder.allCases) { Text(trCore($0.title)).tag($0) } }
                 if type != .exact {
                     Picker("Certainty", selection: $minimum) {
                         Text("Any certainty").tag(MatchConfidence.low)
@@ -161,7 +161,9 @@ struct GroupListView: View {
                     Button("Mark the extras in \(surest.count) surest groups") { isMarkingMany = true }.buttonStyle(QuietButtonStyle(color: Theme.keep)).accessibilityIdentifier("markMany")
                 }
                 Text("Tap a circle to mark a photo here. Tap the photo to see the group.").font(.footnote).foregroundStyle(Theme.secondaryInk)
-                ForEach(shown) { g in GroupCard(group: g, route: .review([type], kind, order, startAt: g.id)) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: Space.m, alignment: .top)], spacing: Space.m) {
+                    ForEach(shown) { g in GroupCard(group: g, route: .review([type], kind, order, startAt: g.id)) }
+                }
             }
             .padding(Space.l)
         }
@@ -258,7 +260,7 @@ private struct GroupCard: View {
 struct ConfidenceTag: View {
     let level: MatchConfidence
     var body: some View {
-        Text(level.title).font(.caption.weight(.semibold)).foregroundStyle(color)
+        Text(trCore(level.title)).font(.caption.weight(.semibold)).foregroundStyle(color)
             .padding(.horizontal, 8).padding(.vertical, 4).background(color.opacity(0.13), in: .capsule)
     }
     private var color: Color { level >= .high ? Theme.keep : level == .possible ? Theme.caution : Theme.secondaryInk }

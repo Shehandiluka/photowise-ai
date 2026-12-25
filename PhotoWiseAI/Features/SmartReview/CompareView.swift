@@ -96,7 +96,7 @@ struct VideoStage: View {
                 } else if task != nil {
                     VStack(spacing: Space.s) {
                         ProgressView().tint(.white)
-                        Text(progress.map { "Loading from iCloud, \($0.formatted(.percent.precision(.fractionLength(0))))" } ?? "Loading")
+                        Text(progress.map { tr("Loading from iCloud, \($0.formatted(.percent.precision(.fractionLength(0))))") } ?? tr("Loading"))
                         Button("Cancel") { stop() }.font(.footnote.weight(.semibold))
                     }
                     .font(.footnote).foregroundStyle(.white).padding(Space.m).background(.black.opacity(0.65), in: .rect(cornerRadius: Radius.control))
@@ -126,10 +126,10 @@ struct VideoStage: View {
                 player = AVPlayer(playerItem: item)
                 player?.play()
             } catch is CancellationError { return } catch PictureError.offline {
-                problem = "You’re offline, and this video is in iCloud."
+                problem = tr("You’re offline, and this video is in iCloud.")
             } catch PictureError.missing {
-                problem = "This video is no longer in your library."
-            } catch { problem = "Photos couldn’t load this video." }
+                problem = tr("This video is no longer in your library.")
+            } catch { problem = tr("Photos couldn’t load this video.") }
             task = nil
         }
     }
@@ -231,7 +231,7 @@ private struct Metrics: View {
                 if isRecommended { Text("Recommended").font(.caption.weight(.semibold)).foregroundStyle(Theme.keep) }
             }
             Text(item.asset.kind == .video ? "\(item.asset.dimensionsText), \(item.asset.durationText)" : item.asset.dimensionsText)
-            Text(item.quality.map { "\(item.asset.dateText), sharpness \($0.sharpness.map(String.init) ?? "not judged")" } ?? item.asset.dateText).lineLimit(1).minimumScaleFactor(0.8)
+            Text(item.quality.map { tr("\(item.asset.dateText), sharpness \($0.sharpness.map(String.init) ?? tr("not judged"))") } ?? item.asset.dateText).lineLimit(1).minimumScaleFactor(0.8)
         }
         .font(.caption.monospacedDigit())
         .accessibilityElement(children: .combine)

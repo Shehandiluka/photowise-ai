@@ -195,6 +195,42 @@ final class JourneyTests: XCTestCase {
         sleep(12)
     }
 
+    /// Every main screen in Sinhala. Runs after the journey, on its results.
+    func test4Sinhala() throws {
+        app.launchArguments = ["-AppleLanguages", "(si)", "-AppleLocale", "si_LK"]
+        app.launch()
+        try XCTSkipUnless(app.tabBars.buttons.element(boundBy: 1).waitForExistence(timeout: 20), "needs the journey test to have run first")
+        XCTAssertTrue(app.tabBars.buttons["මුල් පිටුව"].exists, "not in Sinhala")
+        sleep(2); shot("45-si-home"); app.swipeUp(); usleep(600_000); shot("45b-si-home")
+        for (i, name) in [(1, "46-si-clean"), (3, "47-si-storage"), (4, "48-si-settings")] {
+            app.tabBars.buttons.element(boundBy: i).tap(); usleep(1_200_000); shot(name)
+            app.swipeUp(); usleep(700_000); shot(name + "b")
+        }
+        app.tabBars.buttons.element(boundBy: 1).tap(); usleep(700_000)
+        for _ in 0..<3 { app.swipeDown() }
+        app.buttons["clean.near"].tap(); usleep(1_500_000); shot("49-si-near")
+        app.buttons.matching(identifier: "groupCard").firstMatch.tap(); sleep(2); shot("49b-si-review")
+    }
+
+    /// Needs a freshly installed app on an iPad with pictures.
+    func test5Pad() throws {
+        app.launch()
+        for _ in 0..<2 { XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 30)); app.buttons["Continue"].tap(); usleep(900_000) }
+        app.buttons["Choose photo access"].tap()
+        tapFirst(["Allow Full Access", "Allow Access to All Photos"], timeout: 10)
+        let scan = app.buttons["Scan my library"].firstMatch
+        XCTAssertTrue(scan.waitForExistence(timeout: 20)); scan.tap()
+        let end = Date().addingTimeInterval(300)
+        while !app.buttons["See results"].exists, Date() < end { sleep(5) }
+        shot("90-pad-scan"); app.buttons["See results"].tap(); sleep(2); shot("91-pad-home")
+        for (tab, name) in [("Clean", "92-pad-clean"), ("Library", "93-pad-library"), ("Storage", "94-pad-storage")] { app.buttons[tab].firstMatch.tap(); sleep(2); shot(name) }
+        app.buttons["Clean"].firstMatch.tap(); sleep(1)
+        app.buttons["clean.exact"].tap(); sleep(2); shot("95-pad-groups")
+        app.buttons["Review one by one"].firstMatch.tap(); sleep(2); shot("96-pad-review")
+        XCUIDevice.shared.orientation = .landscapeLeft; sleep(3); shot("97-pad-landscape")
+        XCUIDevice.shared.orientation = .portrait; sleep(1)
+    }
+
     func test2ClutterScreensInDarkModeWithLargeText() throws {
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXL"]
         app.launch()

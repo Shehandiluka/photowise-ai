@@ -6,33 +6,33 @@ struct GooglePhotosView: View {
     @State private var checks: Set<Int> = []
 
     private let items = [
-        "Google Photos says “Backup complete” under your profile picture",
-        "I searched photos.google.com for a few old photos and found them",
-        "I searched for a few recent ones too, and a video",
-        "I’m signed in to the Google account I expect",
-        "Backup quality is set the way I want",
+        tr("Google Photos says “Backup complete” under your profile picture"),
+        tr("I searched photos.google.com for a few old photos and found them"),
+        tr("I searched for a few recent ones too, and a video"),
+        tr("I’m signed in to the Google account I expect"),
+        tr("Backup quality is set the way I want"),
     ]
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Notice(symbol: "info.circle", text: "PhotoWise can’t see your Google Photos library. Google doesn’t let other apps check or clean it, so these steps are yours to do.", color: Theme.video)
+                Notice(symbol: "info.circle", text: tr("PhotoWise can’t see your Google Photos library. Google doesn’t let other apps check or clean it, so these steps are yours to do."), color: Theme.video)
                 Button(GooglePhotosLinks.isAppInstalled ? "Open Google Photos" : "Open photos.google.com") { GooglePhotosLinks.open() }.buttonStyle(PrimaryButtonStyle())
                 checklist
                 Card {
                     Text("Where a delete reaches").font(.headline)
-                    reach("PhotoWise or Apple Photos", "Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.")
+                    reach(tr("PhotoWise or Apple Photos"), tr("Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays."))
                     Divider()
-                    reach("The Google Photos app", "With backup on, Delete removes it from Google’s cloud and from this iPhone. Delete from device removes only the iPhone copy.")
+                    reach(tr("The Google Photos app"), tr("With backup on, Delete removes it from Google’s cloud and from this iPhone. Delete from device removes only the iPhone copy."))
                     Divider()
-                    reach("photos.google.com in a browser", "Removes the cloud copy. The iPhone copy stays, but may be backed up again.")
+                    reach(tr("photos.google.com in a browser"), tr("Removes the cloud copy. The iPhone copy stays, but may be backed up again."))
                 }
                 Card {
                     Text("Shrink your Google storage").font(.headline)
-                    instruction(1, "Open Google’s storage manager with the button below.")
-                    instruction(2, "Go through large videos, screenshots and blurry photos there.")
-                    instruction(3, "Empty the Google Photos trash. Items in it still use your storage.")
-                    instruction(4, "Copies you delete in PhotoWise may still exist in Google Photos. Remove those there too if you want the cloud space.")
+                    instruction(1, tr("Open Google’s storage manager with the button below."))
+                    instruction(2, tr("Go through large videos, screenshots and blurry photos there."))
+                    instruction(3, tr("Empty the Google Photos trash. Items in it still use your storage."))
+                    instruction(4, tr("Copies you delete in PhotoWise may still exist in Google Photos. Remove those there too if you want the cloud space."))
                     Button("Open Google’s storage manager") { openURL(GooglePhotosLinks.manageStorage) }.buttonStyle(QuietButtonStyle(color: Theme.keep))
                 }
                 Card {

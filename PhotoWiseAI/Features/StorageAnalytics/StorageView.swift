@@ -42,7 +42,7 @@ struct StorageView: View {
     private var originals: some View {
         let s = model.stats
         let parts: [(String, Int, Int64, Color)] = [
-            ("Videos", s.videos, s.videoBytes, Theme.video), ("Photos", s.otherPhotos, s.otherPhotoBytes, Theme.keep), ("Screenshots", s.screenshots, s.screenshotBytes, Theme.caution),
+            (tr("Videos"), s.videos, s.videoBytes, Theme.video), (tr("Photos"), s.otherPhotos, s.otherPhotoBytes, Theme.keep), (tr("Screenshots"), s.screenshots, s.screenshotBytes, Theme.caution),
         ]
         return Card {
             Text("Your library").font(.headline)
@@ -50,7 +50,7 @@ struct StorageView: View {
             SplitBar(parts: parts.map { .init(id: $0.0, value: Double($0.2), color: $0.3) }, height: 16)
             ForEach(parts.filter { $0.1 > 0 }, id: \.0) { p in line(p.0, p.1, p.2, p.3) }
             Divider()
-            line("Total", s.totalAssets, s.totalBytes, .clear)
+            line(tr("Total"), s.totalAssets, s.totalBytes, .clear)
             Text(s.exactSizeCount == s.totalAssets ? "The size of the originals, wherever they are. Not the space used on this iPhone. Screenshots are listed apart from other photos, so nothing is counted twice."
                 : "The size of the originals, wherever they are. Not the space used on this iPhone. \(plural(s.totalAssets - s.exactSizeCount, "size is", "sizes are")) estimated.")
                 .font(.footnote).foregroundStyle(Theme.secondaryInk)
@@ -74,8 +74,8 @@ struct StorageView: View {
         return Card {
             Text("Where the originals are").font(.headline)
             SplitBar(parts: [.init(id: "l", value: Double(s.localOriginals), color: Theme.keep), .init(id: "c", value: Double(s.cloudOriginals), color: Theme.video), .init(id: "u", value: Double(unknown), color: Theme.hairline)])
-            line("On this iPhone", s.localOriginals, s.localBytes, Theme.keep)
-            line("In iCloud only", s.cloudOriginals, s.cloudBytes, Theme.video)
+            line(tr("On this iPhone"), s.localOriginals, s.localBytes, Theme.keep)
+            line(tr("In iCloud only"), s.cloudOriginals, s.cloudBytes, Theme.video)
             if unknown > 0 { HStack(spacing: Space.s) { Circle().fill(Theme.hairline).frame(width: 9, height: 9); Text("Not known"); Text(unknown.formatted()).foregroundStyle(Theme.secondaryInk); Spacer() }.font(.subheadline.monospacedDigit()) }
             Text("As each item was last checked. iOS moves originals in and out by itself, and the small previews it keeps also take space, so this is a guide. Apps can’t see how full your iCloud is. For that, open Settings, your name, iCloud.")
                 .font(.footnote).foregroundStyle(Theme.secondaryInk)
@@ -97,11 +97,11 @@ struct StorageView: View {
     private var savings: some View {
         Card {
             Text("Savings").font(.headline)
-            step("Could be freed", model.stats.potentialSavings, "Extra copies you could delete. An estimate")
+            step(tr("Could be freed"), model.stats.potentialSavings, tr("Extra copies you could delete. An estimate"))
             Divider()
-            step("Marked now", model.selectedBytes, plural(model.selection.count, "item"))
+            step(tr("Marked now"), model.selectedBytes, plural(model.selection.count, "item"))
             Divider()
-            step("Deleted", model.stats.deletedBytes, "\(plural(model.stats.deletedCount, "item")), confirmed by Photos")
+            step(tr("Deleted"), model.stats.deletedBytes, tr("\(plural(model.stats.deletedCount, "item")), confirmed by Photos"))
             Text("Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.").font(.footnote).foregroundStyle(Theme.secondaryInk)
             if model.stats.potentialSavings > 0 {
                 NavigationLink(value: Route.review([.exact, .near], nil, .savings, startAt: nil)) { Text("Review duplicates") }.buttonStyle(QuietButtonStyle(color: Theme.keep))

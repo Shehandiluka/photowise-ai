@@ -371,13 +371,14 @@ public actor PhotoIndex {
 
     public func groupingRows() throws -> [GroupingRow] {
         let n = Self.assetColumnCount
-        return try db.query("SELECT \(Self.assetColumns),n.phash,n.dhash,n.reliable,n.feature,n.quality,n.face_quality,n.content_hash,n.preview_edge,v.frames FROM assets a JOIN analysis n ON n.asset_id=a.id LEFT JOIN video_signatures v ON v.asset_id=a.id WHERE a.status=1") { r in
+        return try db.query("SELECT \(Self.assetColumns),n.phash,n.dhash,n.reliable,n.feature,n.quality,n.face_quality,n.content_hash,n.preview_edge,v.frames,t.pixels FROM assets a JOIN analysis n ON n.asset_id=a.id LEFT JOIN video_signatures v ON v.asset_id=a.id LEFT JOIN thumbprints t ON t.asset_id=a.id WHERE a.status=1") { r in
             let asset = Self.asset(r)
             return GroupingRow(
                 asset: asset,
                 analysis: ImageAnalysisRecord(
                     assetIdentifier: asset.id, perceptualHash: r.hash(n), differenceHash: r.hash(n + 1), hashIsReliable: r.bool(n + 2),
-                    featurePrint: r.data(n + 3).flatMap(FeatureVector.init(data:)), quality: Self.quality(r.string(n + 4)), faceQuality: r.optionalDouble(n + 5), previewEdge: r.optionalInt(n + 7)
+                    featurePrint: r.data(n + 3).flatMap(FeatureVector.init(data:)), quality: Self.quality(r.string(n + 4)), faceQuality: r.optionalDouble(n + 5), previewEdge: r.optionalInt(n + 7),
+                    thumbprint: r.data(n + 9).flatMap(Thumbprint.init(data:))
                 ),
                 contentHash: r.string(n + 6), video: r.data(n + 8).flatMap(VideoSignature.init(data:))
             )
@@ -463,14 +464,6 @@ public actor PhotoIndex {
     }
 
     // MARK: Decisions
-
-    public func thumbprints(_ ids: [String]) throws -> [String: Thumbprint] {
-        var out: [String: Thumbprint] = [:]
-        for id in ids {
-            try db.query("SELECT pixels FROM thumbprints WHERE asset_id=?", [.text(id)]) { out[id] = $0.data(0).flatMap(Thumbprint.init(data:)) }
-        }
-        return out
-    }
 
     // MARK: Backup to a computer
 

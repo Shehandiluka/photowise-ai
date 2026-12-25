@@ -9,6 +9,8 @@ public struct GroupingSettings: Sendable, Hashable {
     public var similarWindow: TimeInterval
     public var maxNeighbors: Int
     public var burstGap: TimeInterval
+    /// Also groups alike photos that were not taken close together, but only the closest ones.
+    public var similarOnAnyDate = false
 
     public init(nearHashDistance: Int = 6, similarDistance: Float = 0.5, similarWindow: TimeInterval = 3600,
                 maxNeighbors: Int = 60, burstGap: TimeInterval = 2) {
@@ -66,12 +68,15 @@ public enum GroupingEngine {
 
         exact(rows, add)
         if isCancelled() { return [] }
-        near(rows, settings, retired: { retired[$0] }, isCancelled, add)
+        // One comparison of everything with everything serves both the copies that hashes miss and similar photos of any date.
+        let alike = SimilaritySearch.pairs(rows.map { $0.asset.kind == .image && !$0.asset.isScreenshot ? $0.analysis.featurePrint : nil }, within: copyDistance, isCancelled: isCancelled)
+        if isCancelled() { return [] }
+        near(rows, settings, alike, retired: { retired[$0] }, isCancelled, add)
         nearVideos(rows, retired: { retired[$0] }, add)
         if isCancelled() { return [] }
         bursts(rows, settings, retired: { retired[$0] }, add)
         if isCancelled() { return [] }
-        similar(rows, settings, retired: { retired[$0] }, isCancelled, add)
+        similar(rows, settings, settings.similarOnAnyDate ? alike : [], retired: { retired[$0] }, isCancelled, add)
         return isCancelled() ? [] : groups
     }
 
@@ -96,6 +101,15 @@ public enum GroupingEngine {
         guard !a.traits.contains(.savedFromElsewhere), !b.traits.contains(.savedFromElsewhere),
               !a.isScreenshot, !b.isScreenshot, let da = a.creationDate, let db = b.creationDate else { return false }
         return abs(da.timeIntervalSince(db)) >= 0.02
+    }
+
+    /// Two full-size photos of the same dimensions with different capture times and different files. No chat keeps that
+    /// many pixels, so these are two shots from a camera, whatever their file names look like. On a real library, photos
+    /// from an Android phone named 20220408_101530.jpg were taken for downloads, and different shots for copies.
+    static func areFullSizeShots(_ a: PhotoAssetRecord, _ b: PhotoAssetRecord) -> Bool {
+        guard a.kind == .image, b.kind == .image, !a.isScreenshot, !b.isScreenshot, let da = a.creationDate, let db = b.creationDate,
+              max(a.pixelWidth, a.pixelHeight) >= 2560, max(b.pixelWidth, b.pixelHeight) >= 2560 else { return false }
+        return abs(da.timeIntervalSince(db)) >= 0.02 && !haveSameFileFacts(a, b)
     }
 
     static func isDetailed(_ r: GroupingRow) -> Bool {
@@ -172,7 +186,25 @@ public enum GroupingEngine {
         return true
     }
 
-    private static func near(_ rows: [GroupingRow], _ settings: GroupingSettings, retired: (Int) -> Bool, _ isCancelled: () -> Bool, _ add: Add) {
+    /// Largest Vision distance at which a cropped or captioned copy was seen. Every such pair is then laid over each other.
+    static let copyDistance: Float = 0.55
+
+    /// Whether two photos are one picture, and how sure that is. Nil if they are not.
+    static func copyLevel(_ a: GroupingRow, _ b: GroupingRow, _ settings: GroupingSettings) -> MatchConfidence? {
+        guard a.asset.kind == .image, b.asset.kind == .image, !areSeparateCaptures(a.asset, b.asset), !areFullSizeShots(a.asset, b.asset) else { return nil }
+        let byHash = isNearDuplicate(a, b, settings)
+        guard !a.asset.isScreenshot, !b.asset.isScreenshot, isDetailed(a), isDetailed(b), let ta = a.analysis.thumbprint, let tb = b.analysis.thumbprint else {
+            return byHash ? nearLevel(a, b) : nil
+        }
+        if let m = ta.compare(tb) {
+            if m.isSamePicture { return nearLevel(a, b) }
+            if m.isCaptioned { return .possible }
+        }
+        if let m = ta.findCrop(tb), m.isCrop { return .possible }
+        return nil
+    }
+
+    private static func near(_ rows: [GroupingRow], _ settings: GroupingSettings, _ alike: [SimilaritySearch.Pair], retired: (Int) -> Bool, _ isCancelled: () -> Bool, _ add: Add) {
         // Pigeonhole: hashes at most 7 bits apart share at least one of 8 bytes, so only those are compared.
         var bands: [Int: [Int]] = [:]
         func keys(_ hash: UInt64) -> [Int] {
@@ -185,18 +217,21 @@ public enum GroupingEngine {
             for k in keys(h) { bands[k, default: []].append(i) }
         }
         let hashes = rows.map { $0.analysis.perceptualHash ?? 0 }
+        var looks: [Int: [Int]] = [:]
+        for p in alike where !retired(Int(p.a)) && !retired(Int(p.b)) && rows[Int(p.a)].analysis.hashIsReliable && rows[Int(p.b)].analysis.hashIsReliable {
+            looks[Int(p.a), default: []].append(Int(p.b))
+        }
         var used = [Bool](repeating: false, count: rows.count)
         for (n, i) in eligible.enumerated() where !used[i] {
             if n % 512 == 0 && isCancelled() { return }
             var members: [(index: Int, similarity: Double)] = [(i, 1)], level = MatchConfidence.veryHigh
-            for k in keys(hashes[i]) {
-                for j in bands[k] ?? [] where j > i && !used[j] {
-                    guard PerceptualHash.distance(hashes[i], hashes[j]) <= settings.nearHashDistance,
-                          isNearDuplicate(rows[i], rows[j], settings) else { continue }
-                    used[j] = true
-                    level = min(level, nearLevel(rows[i], rows[j]))
-                    members.append((j, 1 - Double(PerceptualHash.distance(hashes[i], hashes[j])) / 64))
-                }
+            var nearby = Set(looks[i] ?? [])
+            for k in keys(hashes[i]) { for j in bands[k] ?? [] where j > i && PerceptualHash.distance(hashes[i], hashes[j]) <= settings.nearHashDistance { nearby.insert(j) } }
+            for j in nearby.sorted() where !used[j] {
+                guard let l = copyLevel(rows[i], rows[j], settings) else { continue }
+                used[j] = true
+                level = min(level, l)
+                members.append((j, 1 - Double(PerceptualHash.distance(hashes[i], hashes[j])) / 64))
             }
             used[i] = true
             add(.near, members, level)
@@ -251,11 +286,21 @@ public enum GroupingEngine {
 
     // MARK: Similar
 
-    private static func similar(_ rows: [GroupingRow], _ settings: GroupingSettings, retired: (Int) -> Bool, _ isCancelled: () -> Bool, _ add: Add) {
+    /// Closest Vision distance that is trusted without the help of the time. Of 844,350 unrelated pairs, one came this close.
+    static let anyDateDistance: Float = 0.4
+
+    private static func similar(_ rows: [GroupingRow], _ settings: GroupingSettings, _ alike: [SimilaritySearch.Pair], retired: (Int) -> Bool, _ isCancelled: () -> Bool, _ add: Add) {
         let eligible = rows.indices.filter {
             !retired($0) && !rows[$0].asset.isScreenshot && rows[$0].analysis.featurePrint != nil && rows[$0].asset.creationDate != nil
         }
         var used = [Bool](repeating: false, count: eligible.count)
+        var place: [Int: Int] = [:], distant: [Int: [(Int, Float)]] = [:]
+        if !alike.isEmpty {
+            for (n, i) in eligible.enumerated() { place[i] = n }
+            for p in alike where p.distance <= anyDateDistance {
+                if let a = place[Int(p.a)], let b = place[Int(p.b)] { distant[min(a, b), default: []].append((max(a, b), p.distance)) }
+            }
+        }
         for a in eligible.indices where !used[a] {
             if a % 512 == 0 && isCancelled() { return }
             let anchor = rows[eligible[a]]
@@ -274,8 +319,15 @@ public enum GroupingEngine {
                 }
                 b += 1
             }
+            var isSpread = false
+            for (b, d) in distant[a] ?? [] where !used[b] {
+                worst = max(worst, d)
+                used[b] = true
+                isSpread = true
+                members.append((eligible[b], Double(max(0, 1 - d / 1.4142))))
+            }
             // One frame says little about a video, so similar videos never rate above low.
-            add(.similar, members, anchor.asset.kind == .video ? .low : worst <= 0.25 ? .high : worst <= 0.4 ? .possible : .low)
+            add(.similar, members, anchor.asset.kind == .video ? .low : isSpread ? .possible : worst <= 0.25 ? .high : worst <= 0.4 ? .possible : .low)
         }
     }
 }

@@ -71,7 +71,7 @@ struct ReviewView: View {
             if let group = queue.current {
                 content(group)
             } else if queue.isLoaded {
-                EmptyState(symbol: "checkmark.circle", title: "That’s all of them", message: model.selection.isEmpty ? "Every group here has a decision." : "Check what you marked below, then delete when you’re ready.", actionTitle: "Done") { dismiss() }
+                EmptyState(symbol: "checkmark.circle", title: tr("That’s all of them"), message: model.selection.isEmpty ? tr("Every group here has a decision.") : tr("Check what you marked below, then delete when you’re ready."), actionTitle: tr("Done")) { dismiss() }
             } else {
                 ProgressView()
             }
@@ -79,7 +79,7 @@ struct ReviewView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .screenBackground()
         .foregroundStyle(Theme.ink)
-        .navigationTitle(queue.current.map { title($0) } ?? "Smart Review")
+        .navigationTitle(queue.current.map { title($0) } ?? tr("Smart Review"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -100,8 +100,8 @@ struct ReviewView: View {
     }
 
     private func title(_ g: ReviewGroup) -> String {
-        guard g.group.kind == .video else { return g.group.type.title }
-        return g.group.type.countsAsDuplicate ? "Duplicate videos" : "Similar videos"
+        guard g.group.kind == .video else { return trCore(g.group.type.title) }
+        return g.group.type.countsAsDuplicate ? tr("Duplicate videos") : tr("Similar videos")
     }
 
     private func move(_ step: () -> Void) {
@@ -119,7 +119,7 @@ struct ReviewView: View {
                 }
                 pictures(g)
                 Button { comparing = g } label: { Label("Compare up close", systemImage: "arrow.up.left.and.arrow.down.right") }.buttonStyle(QuietButtonStyle())
-                if g.group.level < .high { Notice(symbol: "hand.tap", text: "PhotoWise isn’t sure about this one. Tap each photo you want to delete.") }
+                if g.group.level < .high { Notice(symbol: "hand.tap", text: tr("PhotoWise isn’t sure about this one. Tap each photo you want to delete.")) }
                 if g.group.type.countsAsDuplicate, g.items.allSatisfy({ model.isSelected($0.id) }) {
                     Notice(symbol: "exclamationmark.triangle", text: tr("All of them are marked. None would be left in your library."), color: Theme.reject)
                     if let keep = g.group.recommendedKeepIdentifier { Button("Keep the best one") { Task { await model.setSelected(false, [keep]) } }.buttonStyle(QuietButtonStyle(color: Theme.keep)) }
@@ -129,7 +129,7 @@ struct ReviewView: View {
                 why(g)
                 if g.group.type == .near, g.group.level != .identical, g.items.allSatisfy({ $0.asset.fileSize == g.items[0].asset.fileSize }) { OriginalsCheck(group: g) }
                 if g.group.type == .near, g.items.contains(where: \.asset.isScreenshot) {
-                    Notice(symbol: "text.magnifyingglass", text: "Screenshots can look the same and still contain different text. Compare them first.")
+                    Notice(symbol: "text.magnifyingglass", text: tr("Screenshots can look the same and still contain different text. Compare them first."))
                 }
             }
             .padding(Space.l)
@@ -151,12 +151,12 @@ struct ReviewView: View {
 
     private func why(_ g: ReviewGroup) -> some View {
         Card(spacing: Space.s) {
-            Text(g.group.level.title).font(.headline)
-            Text(g.group.level.explanation(for: g.group.type, isVideo: g.group.kind == .video)).font(.subheadline).foregroundStyle(Theme.secondaryInk)
+            Text(trCore(g.group.level.title)).font(.headline)
+            Text(trCore(g.group.level.explanation(for: g.group.type, isVideo: g.group.kind == .video))).font(.subheadline).foregroundStyle(Theme.secondaryInk)
             if g.recommended != nil, !g.group.reasons.isEmpty {
                 Divider().padding(.vertical, Space.xs)
                 Label("Why the ringed one", systemImage: "circle.dashed").font(.headline).foregroundStyle(Theme.keep)
-                ForEach(g.group.reasons, id: \.self) { Text($0).font(.subheadline) }
+                ForEach(g.group.reasons, id: \.self) { Text(trReason($0)).font(.subheadline) }
                 if !g.group.type.countsAsDuplicate {
                     Text("This is about technical quality. Only you know which moment matters.").font(.footnote).foregroundStyle(Theme.secondaryInk)
                 }
@@ -198,7 +198,8 @@ struct ReviewView: View {
         let left = g.items.count - 1 - ids.count
         Task {
             await model.setSelected(true, ids)
-            note = left > 0 ? "\(plural(left, "item")) left unmarked because \(left == 1 ? "it is a favorite, hidden or recent" : "they are favorites, hidden or recent"). Tap to mark \(left == 1 ? "it" : "them") yourself." : nil
+            note = left == 0 ? nil : left == 1 ? tr("One item was left unmarked because it is a favorite, hidden or recent. Tap it to mark it yourself.")
+                : tr("\(left) items were left unmarked because they are favorites, hidden or recent. Tap them to mark them yourself.")
         }
     }
 }
@@ -230,9 +231,9 @@ private struct ReviewCell: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(item.asset.accessibilityText + ", \(item.asset.dimensionsText)" + (isRecommended ? ", recommended to keep" : ""))
+        .accessibilityLabel(item.asset.accessibilityText + ", \(item.asset.dimensionsText)" + (isRecommended ? ", " + tr("recommended to keep") : ""))
         .accessibilityValue(isRejected ? "Marked for deletion" : "Not marked")
-        .accessibilityHint("Double tap to \(isRejected ? "unmark" : "mark for deletion")")
+        .accessibilityHint(isRejected ? "Double tap to unmark" : "Double tap to mark for deletion")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("reviewCell")
     }
@@ -244,13 +245,13 @@ private struct ReviewCell: View {
                 if item.asset.isFavorite { Image(systemName: "heart.fill").font(.caption).foregroundStyle(Theme.reject) }
                 if item.asset.isCloudOnly == true { Image(systemName: "icloud").font(.caption).foregroundStyle(Theme.secondaryInk) }
                 Spacer(minLength: 0)
-                Text(isRejected ? "Delete" : isRecommended ? "Keep" : "").font(.caption.weight(.bold)).foregroundStyle(isRejected ? Theme.reject : Theme.keep)
+                Text(isRejected ? tr("Delete") : isRecommended ? tr("Keep") : "").font(.caption.weight(.bold)).foregroundStyle(isRejected ? Theme.reject : Theme.keep)
             }
             Group {
                 Text(item.asset.kind == .video ? "\(item.asset.dimensionsText), \(item.asset.durationText)" : item.asset.dimensionsText)
                 Text(item.asset.dateText)
                 if let q = item.quality, !group.group.type.countsAsDuplicate {
-                    Text("Sharpness \(q.sharpness.map { "\($0)" } ?? "not judged"), exposure \(q.exposure)")
+                    Text("Sharpness \(q.sharpness.map { "\($0)" } ?? tr("not judged")), exposure \(q.exposure)")
                 }
             }
             .font(.caption.monospacedDigit()).foregroundStyle(Theme.secondaryInk)
@@ -339,8 +340,8 @@ private struct OriginalsCheck: View {
                     progress = Double(n + 1) / share
                 }
                 isSame = hashes.count == ids.count && Set(hashes).count == 1
-                result = hashes.count < ids.count ? "An original could not be read. Check your connection and try again."
-                    : isSame ? "Identical. Every byte is the same." : "Not identical. At least one file differs."
+                result = hashes.count < ids.count ? tr("An original could not be read. Check your connection and try again.")
+                    : isSame ? tr("Identical. Every byte is the same.") : tr("Not identical. At least one file differs.")
             } catch {}
             task = nil
         }

@@ -15,3 +15,12 @@ enum AppLanguage {
 func tr(_ key: String.LocalizationValue) -> String { String(localized: key) }
 /// Translates text that comes from the core package, which knows only English.
 func trCore(_ english: String) -> String { Bundle.main.localizedString(forKey: english, value: english, table: nil) }
+
+/// Reasons for a recommendation are saved in English, some with figures in them.
+func trReason(_ s: String) -> String {
+    func after(_ start: String) -> String? { s.hasPrefix(start) ? String(s.dropFirst(start.count)) : nil }
+    if let size = after("Highest resolution, ") { return tr("Highest resolution, \(size)") }
+    if let rest = after("Sharpest of ")?.components(separatedBy: ", "), rest.count == 2 { return tr("Sharpest of \(rest[0]), \(rest[1])") }
+    if let score = after("Best exposure, ") { return tr("Best exposure, \(score)") }
+    return trCore(s)
+}

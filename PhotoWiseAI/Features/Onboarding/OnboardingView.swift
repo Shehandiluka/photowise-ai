@@ -42,9 +42,9 @@ struct OnboardingView: View {
     private var control: some View {
         Group {
             Text("You make every call").font(.largeTitle.bold())
-            point("hand.tap", "Nothing is deleted for you", "You mark photos, review the list, and confirm. iOS then asks you once more.")
-            point("heart", "Favorites are protected", "Favorites, hidden photos and recent shots are never marked unless you mark them yourself.")
-            point("lock.iphone", "Photos stay on this iPhone", "All analysis runs on the device. PhotoWise has no server and no analytics.")
+            point("hand.tap", tr("Nothing is deleted for you"), tr("You mark photos, review the list, and confirm. iOS then asks you once more."))
+            point("heart", tr("Favorites are protected"), tr("Favorites, hidden photos and recent shots are never marked unless you mark them yourself."))
+            point("lock.iphone", tr("Photos stay on this iPhone"), tr("All analysis runs on the device. PhotoWise has no account and no analytics."))
         }
     }
 
@@ -52,8 +52,8 @@ struct OnboardingView: View {
         Group {
             Text("Let PhotoWise see your library").font(.largeTitle.bold())
             Text("iOS will ask which photos PhotoWise may use.").foregroundStyle(Theme.secondaryInk)
-            point("photo.stack", "Full Access", "Needed to find copies across your whole library.")
-            point("photo.badge.checkmark", "Limited Access", "PhotoWise checks only the photos you pick, and always says so.")
+            point("photo.stack", tr("Full Access"), tr("Needed to find copies across your whole library."))
+            point("photo.badge.checkmark", tr("Limited Access"), tr("PhotoWise checks only the photos you pick, and always says so."))
         }
     }
 

@@ -49,26 +49,26 @@ struct DashboardView: View {
 
     private var greeting: String {
         switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: return "Good morning"
-        case 12..<18: return "Good afternoon"
-        default: return "Good evening"
+        case 5..<12: return tr("Good morning")
+        case 12..<18: return tr("Good afternoon")
+        default: return tr("Good evening")
         }
     }
 
     private var status: String {
-        if model.isScanning { return "A scan is running." }
-        guard let s = model.lastSession, model.hasScanned else { return "Your library hasn’t been scanned yet." }
+        if model.isScanning { return tr("A scan is running.") }
+        guard let s = model.lastSession, model.hasScanned else { return tr("Your library hasn’t been scanned yet.") }
         let when = (s.completionDate ?? s.startDate).formatted(.relative(presentation: .named))
         switch s.status {
-        case .completed: return "Whole library checked \(when)."
-        case .partial: return "Checked \(when), with some gaps."
-        default: return "Last scan stopped \(when)."
+        case .completed: return tr("Whole library checked \(when).")
+        case .partial: return tr("Checked \(when), with some gaps.")
+        default: return tr("Last scan stopped \(when).")
         }
     }
 
     private var limited: some View {
         NavigationLink(value: Route.permissions) {
-            Notice(symbol: "photo.badge.exclamationmark", text: "Limited access. Everything here covers only the photos you picked. Tap to change.")
+            Notice(symbol: "photo.badge.exclamationmark", text: tr("Limited access. Everything here covers only the photos you picked. Tap to change."))
         }
     }
 
@@ -82,10 +82,10 @@ struct DashboardView: View {
         }
     }
     private var possible: some View {
-        figure(model.stats.potentialSavings.fileSizeText, "Could be freed", "An estimate, from \(plural(model.stats.extraCopies, "extra copy", "extra copies"))", Theme.keep)
+        figure(model.stats.potentialSavings.fileSizeText, tr("Could be freed"), tr("An estimate, from \(plural(model.stats.extraCopies, "extra copy", "extra copies"))"), Theme.keep)
     }
     private var freed: some View {
-        figure(model.stats.deletedBytes.fileSizeText, "Deleted so far", model.stats.deletedCount == 0 ? "Nothing yet" : "\(plural(model.stats.deletedCount, "item")), confirmed by Photos", Theme.ink)
+        figure(model.stats.deletedBytes.fileSizeText, tr("Deleted so far"), model.stats.deletedCount == 0 ? tr("Nothing yet") : tr("\(plural(model.stats.deletedCount, "item")), confirmed by Photos"), Theme.ink)
     }
     private func figure(_ value: String, _ title: String, _ detail: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -101,15 +101,15 @@ struct DashboardView: View {
         let s = model.stats
         let copies = model.waiting([.exact, .near]), similar = model.waiting([.similar, .burst], .image)
         let rows: [(Route, String, String, String, String)] = [
-            (.review([.exact, .near], nil, .savings, startAt: nil), "doc.on.doc", "Duplicates", "\(plural(copies.groups, "group")) to review", copies.extra > 0 ? copies.extra.fileSizeText : ""),
-            (.review([.similar, .burst], .image, .savings, startAt: nil), "rectangle.on.rectangle.angled", "Similar shots", "\(plural(similar.groups, "group")) to review", ""),
-            (.videos(recordingsOnly: false), "film", "Large videos", plural(s.videos, "video"), s.videoBytes.fileSizeText),
-            (.screenshots, "camera.viewfinder", "Screenshots", plural(s.screenshots, "screenshot"), s.screenshotBytes.fileSizeText),
-            (.blurry, "drop.halffull", "Blurry photos", plural(s.blurry, "photo"), model.blurryBytes.fileSizeText),
+            (.review([.exact, .near], nil, .savings, startAt: nil), "doc.on.doc", tr("Duplicates"), tr("\(plural(copies.groups, "group")) to review"), copies.extra > 0 ? copies.extra.fileSizeText : ""),
+            (.review([.similar, .burst], .image, .savings, startAt: nil), "rectangle.on.rectangle.angled", tr("Similar shots"), tr("\(plural(similar.groups, "group")) to review"), ""),
+            (.videos(recordingsOnly: false), "film", tr("Large videos"), plural(s.videos, "video"), s.videoBytes.fileSizeText),
+            (.screenshots, "camera.viewfinder", tr("Screenshots"), plural(s.screenshots, "screenshot"), s.screenshotBytes.fileSizeText),
+            (.blurry, "drop.halffull", tr("Blurry photos"), plural(s.blurry, "photo"), model.blurryBytes.fileSizeText),
         ]
         let counts = [copies.groups, similar.groups, s.videos, s.screenshots, s.blurry]
         return VStack(spacing: Space.m) {
-            SectionTitle("Worth a look").padding(.top, Space.s)
+            SectionTitle(tr("Worth a look")).padding(.top, Space.s)
             if counts.allSatisfy({ $0 == 0 }) {
                 Card { Text("Nothing stands out. Your library looks tidy.").foregroundStyle(Theme.secondaryInk) }
             } else {
@@ -128,10 +128,10 @@ struct DashboardView: View {
 
     private var quickActions: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: Space.m)], spacing: Space.m) {
-            quick("Clean duplicates", "square.on.square", .groups(.near, nil))
-            quick("Review similar", "photo.stack", .groups(.similar, .image))
-            quick("Find large videos", "film", .videos(recordingsOnly: false))
-            Button { model.startScan() } label: { quickLabel("Analyze library", "wand.and.rays") }.buttonStyle(QuietButtonStyle()).disabled(model.isScanning)
+            quick(tr("Clean duplicates"), "square.on.square", .groups(.near, nil))
+            quick(tr("Review similar"), "photo.stack", .groups(.similar, .image))
+            quick(tr("Find large videos"), "film", .videos(recordingsOnly: false))
+            Button { model.startScan() } label: { quickLabel(tr("Analyze library"), "wand.and.rays") }.buttonStyle(QuietButtonStyle()).disabled(model.isScanning)
         }
     }
     private func quick(_ title: String, _ symbol: String, _ route: Route) -> some View {
@@ -143,7 +143,7 @@ struct DashboardView: View {
 
     private var assistant: some View {
         NavigationLink(value: Route.googlePhotos) {
-            ListRow(symbol: "cloud", title: "Google Photos Assistant", detail: "Check your backup before you delete").background(Theme.surface, in: .rect(cornerRadius: Radius.card))
+            ListRow(symbol: "cloud", title: tr("Google Photos Assistant"), detail: tr("Check your backup before you delete")).background(Theme.surface, in: .rect(cornerRadius: Radius.card))
         }
         .buttonStyle(.plain)
     }
@@ -156,8 +156,8 @@ private struct LibraryCard: View {
         let s = model.stats
         Card {
             HStack(alignment: .firstTextBaseline, spacing: Space.xl) {
-                count(s.images, "Photos", Theme.keep)
-                count(s.videos, "Videos", Theme.video)
+                count(s.images, tr("Photos"), Theme.keep)
+                count(s.videos, tr("Videos"), Theme.video)
                 Spacer(minLength: 0)
             }
             SplitBar(parts: [.init(id: "p", value: Double(s.imageBytes), color: Theme.keep), .init(id: "v", value: Double(s.videoBytes), color: Theme.video)])
@@ -205,7 +205,7 @@ struct ScanCard: View {
             }
             if model.stats.skipped > 0 {
                 NavigationLink(value: Route.skipped) {
-                    ListRow(symbol: "icloud", title: "\(plural(model.stats.skipped, "item")) not checked yet", detail: "Mostly previews that are still in iCloud", color: Theme.caution)
+                    ListRow(symbol: "icloud", title: tr("\(plural(model.stats.skipped, "item")) not checked yet"), detail: tr("Mostly previews that are still in iCloud"), color: Theme.caution)
                         .background(Theme.surface, in: .rect(cornerRadius: Radius.card))
                 }
                 .buttonStyle(.plain)
@@ -221,7 +221,7 @@ struct ScanningCard: View {
             Card {
                 let p = model.progress ?? ScanProgress()
                 HStack(alignment: .firstTextBaseline) {
-                    Text(p.isPaused ? "Scan paused" : p.stage.title).font(.headline)
+                    Text(p.isPaused ? tr("Scan paused") : trCore(p.stage.title)).font(.headline)
                     Spacer()
                     Text(p.fraction.formatted(.percent.precision(.fractionLength(0)))).font(.smallFigure).contentTransition(.numericText())
                 }
@@ -262,7 +262,7 @@ struct YearCard: View {
             .chartXAxis { AxisMarks(values: labels) { v in AxisValueLabel { if let s = v.as(String.self) { Text("’" + s.suffix(2)) } } } }
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) { v in AxisGridLine(); AxisValueLabel { if let b = v.as(Int64.self) { Text(b.fileSizeText) } } } }
             .frame(height: 170)
-            HStack(spacing: Space.l) { key("Photos", Theme.keep); key("Videos", Theme.video) }
+            HStack(spacing: Space.l) { key(tr("Photos"), Theme.keep); key(tr("Videos"), Theme.video) }
         }
     }
 

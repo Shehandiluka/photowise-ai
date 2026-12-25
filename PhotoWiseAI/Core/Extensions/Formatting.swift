@@ -12,13 +12,13 @@ extension Int64 {
 
 extension PhotoAssetRecord {
     /// "2.4 MB", or "about 2.4 MB" when the library did not report a size.
-    var sizeText: String { isFileSizeExact ? fileSize.fileSizeText : "about \(fileSize.fileSizeText)" }
+    var sizeText: String { isFileSizeExact ? fileSize.fileSizeText : tr("about \(fileSize.fileSizeText)") }
     var dimensionsText: String { "\(pixelWidth) × \(pixelHeight)" }
     var durationText: String {
         let s = Int(duration.rounded())
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
-    var dateText: String { creationDate?.formatted(date: .abbreviated, time: .shortened) ?? "No date" }
+    var dateText: String { creationDate?.formatted(date: .abbreviated, time: .shortened) ?? tr("No date") }
     var resolutionName: String {
         switch min(pixelWidth, pixelHeight) {
         case 2160...: return "4K"
@@ -29,14 +29,15 @@ extension PhotoAssetRecord {
     }
 
     var accessibilityText: String {
-        var parts = [kind == .video ? "Video, \(durationText)" : isScreenshot ? "Screenshot" : "Photo", dateText, sizeText]
+        var parts = [kind == .video ? tr("Video, \(durationText)") : isScreenshot ? tr("Screenshot") : tr("Photo"), dateText, sizeText]
         if isFavorite { parts.append("favorite") }
         return parts.joined(separator: ", ")
     }
 }
 
+/// "3 items". Sinhala puts the number after the noun and needs no plural here: "items 3ක්".
 func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String {
-    "\(n.formatted()) \(n == 1 ? one : many ?? one + "s")"
+    AppLanguage.current == "si" ? "\(trCore(one)) \(n.formatted())ක්" : "\(n.formatted()) \(n == 1 ? one : many ?? one + "s")"
 }
 
 extension Array where Element == PhotoAssetRecord {

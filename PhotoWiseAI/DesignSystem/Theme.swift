@@ -189,5 +189,8 @@ struct Notice: View {
 }
 
 extension View {
-    func screenBackground() -> some View { background(Theme.background.ignoresSafeArea()) }
+    /// - Parameter isWide: for grids. Text and cards keep a comfortable width on an iPad.
+    func screenBackground(isWide: Bool = false) -> some View {
+        frame(maxWidth: isWide ? .infinity : 820).frame(maxWidth: .infinity).background(Theme.background.ignoresSafeArea())
+    }
 }

@@ -18,14 +18,14 @@ struct LibraryView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .screenBackground()
+        .screenBackground(isWide: true)
         .foregroundStyle(Theme.ink)
         .navigationTitle("Library")
         .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $query.search, prompt: "Food, 2023, screenshots")
         .searchSuggestions {
             if query.search.isEmpty {
-                ForEach(PhotoCategory.allCases.filter { (model.categories[$0]?.count ?? 0) > 0 }) { c in Text(c.title).searchCompletion(c.title) }
+                ForEach(PhotoCategory.allCases.filter { (model.categories[$0]?.count ?? 0) > 0 }) { c in Text(trCore(c.title)).searchCompletion(c.title) }
             }
         }
     }
@@ -36,9 +36,10 @@ struct PhotoGrid: View {
     @Binding var query: LibraryQuery
     var filter: AssetFilter?
     var showsControls = false
-    var emptyMessage = "Nothing matches."
+    var emptyMessage = tr("Nothing matches.")
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
+    @Environment(\.horizontalSizeClass) private var width
     @State private var photos: [IndexedPhoto]?
     @State private var total: (count: Int, bytes: Int64) = (0, 0)
     @State private var isSelecting = false
@@ -55,7 +56,7 @@ struct PhotoGrid: View {
                 if showsControls { chips }
                 status
                 if let photos {
-                    if photos.isEmpty { EmptyState(symbol: "magnifyingglass", title: "Nothing here", message: message).padding(.top, 40) } else { grid(photos) }
+                    if photos.isEmpty { EmptyState(symbol: "magnifyingglass", title: tr("Nothing here"), message: message).padding(.top, 40) } else { grid(photos) }
                 } else { ProgressView().frame(maxWidth: .infinity).padding(.top, 80) }
             }
             .padding(.vertical, Space.s)
@@ -84,7 +85,7 @@ struct PhotoGrid: View {
 
     private var message: String {
         let unknown = LibraryQuery.parse(query.search).unknown
-        return unknown.isEmpty ? emptyMessage : "PhotoWise can search by category, month, year and type, not for “\(unknown.joined(separator: " "))”."
+        return unknown.isEmpty ? emptyMessage : tr("PhotoWise can search by category, month, year and type, not for “\(unknown.joined(separator: " "))”.")
     }
 
     private var status: some View {
@@ -99,10 +100,10 @@ struct PhotoGrid: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Space.s) {
-                ForEach(LibraryQuery.Media.allCases) { m in chip(m.title, query.media == m) { query.media = m } }
+                ForEach(LibraryQuery.Media.allCases) { m in chip(trCore(m.title), query.media == m) { query.media = m } }
                 Rectangle().fill(Theme.hairline).frame(width: 1, height: 22)
                 ForEach(PhotoCategory.allCases.filter { (model.categories[$0]?.count ?? 0) > 0 }) { c in
-                    chip("\(c.title) \((model.categories[c]?.count ?? 0).formatted())", query.category == c) { query.category = query.category == c ? nil : c }
+                    chip("\(trCore(c.title)) \((model.categories[c]?.count ?? 0).formatted())", query.category == c) { query.category = query.category == c ? nil : c }
                 }
             }
             .padding(.horizontal, Space.l)
@@ -125,10 +126,10 @@ struct PhotoGrid: View {
                 @Bindable var settings = settings
                 Picker("Photos per row", selection: $settings.gridColumns) { ForEach([2, 3, 4, 5], id: \.self) { Text("\($0) per row").tag($0) } }
                 if showsControls {
-                    Picker("Order", selection: $query.order) { ForEach(LibraryQuery.Order.allCases) { Text($0.title).tag($0) } }
+                    Picker("Order", selection: $query.order) { ForEach(LibraryQuery.Order.allCases) { Text(trCore($0.title)).tag($0) } }
                     Section("Show only") {
                         ForEach(LibraryQuery.Fact.allCases) { f in
-                            Toggle(f.title, isOn: Binding { query.facts.contains(f) } set: { if $0 { query.facts.insert(f) } else { query.facts.remove(f) } })
+                            Toggle(trCore(f.title), isOn: Binding { query.facts.contains(f) } set: { if $0 { query.facts.insert(f) } else { query.facts.remove(f) } })
                         }
                     }
                     if query.isFiltered { Button("Clear filters", systemImage: "xmark") { let o = query.order; query = LibraryQuery(); query.order = o } }
@@ -139,7 +140,7 @@ struct PhotoGrid: View {
     }
 
     private func grid(_ photos: [IndexedPhoto]) -> some View {
-        LazyVGrid(columns: photoColumns(settings.gridColumns), spacing: 2) {
+        LazyVGrid(columns: photoColumns(settings.gridColumns * (width == .regular ? 2 : 1)), spacing: 2) {
             ForEach(photos) { p in
                 Button {
                     if isSelecting { Task { await model.toggle(p.id) } } else { opened = Opened(id: p.id) }
@@ -178,19 +179,19 @@ struct PhotoGridView: View {
     }
     private var title: String {
         switch kind {
-        case .screenshots: return "Screenshots"
-        case .blurry: return "Blurry photos"
-        case .category(let c): return c.title
-        case .skipped: return "Not checked yet"
+        case .screenshots: return tr("Screenshots")
+        case .blurry: return tr("Blurry photos")
+        case .category(let c): return trCore(c.title)
+        case .skipped: return tr("Not checked yet")
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
             intro
-            PhotoGrid(query: $query, filter: filter, emptyMessage: kind == .blurry ? "No photo looked soft across its whole frame." : kind == .skipped ? "Everything PhotoWise can see has been checked." : "Nothing in this group.")
+            PhotoGrid(query: $query, filter: filter, emptyMessage: kind == .blurry ? tr("No photo looked soft across its whole frame.") : kind == .skipped ? tr("Everything PhotoWise can see has been checked.") : tr("Nothing in this group."))
         }
-        .screenBackground()
+        .screenBackground(isWide: true)
         .foregroundStyle(Theme.ink)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -200,11 +201,11 @@ struct PhotoGridView: View {
     private var intro: some View {
         switch kind {
         case .blurry:
-            Notice(symbol: "heart.text.square", text: "Sharpness isn’t the same as value. A soft photo can still be the one you want.", color: Theme.keep).padding([.horizontal, .top], Space.l)
+            Notice(symbol: "heart.text.square", text: tr("Sharpness isn’t the same as value. A soft photo can still be the one you want."), color: Theme.keep).padding([.horizontal, .top], Space.l)
         case .skipped:
             VStack(alignment: .leading, spacing: Space.s) {
                 ForEach(model.stats.skipReasons.sorted { $0.value > $1.value }, id: \.key) { r, n in
-                    Notice(symbol: r == .cloudOnly ? "icloud" : "exclamationmark.triangle", text: "\(plural(n, "item")): \(r.explanation)")
+                    Notice(symbol: r == .cloudOnly ? "icloud" : "exclamationmark.triangle", text: "\(plural(n, "item")): \(trCore(r.explanation))")
                 }
                 Button("Try these again") { model.startScan() }.buttonStyle(QuietButtonStyle(color: Theme.keep)).disabled(model.isScanning || model.stats.skipped == 0)
             }
@@ -291,11 +292,11 @@ struct PhotoDetails: View {
                     LabeledContent("Dimensions", value: photo.asset.dimensionsText)
                     if photo.asset.kind == .video {
                         LabeledContent("Length", value: photo.asset.durationText)
-                        if let b = photo.asset.bitrateMbps { LabeledContent("Bit rate", value: "\(b.formatted(.number.precision(.fractionLength(1)))) Mbps") }
+                        if let b = photo.asset.bitrateMbps { LabeledContent("Bit rate", value: tr("\(b.formatted(.number.precision(.fractionLength(1)))) Mbps")) }
                     }
                     LabeledContent("Size", value: photo.asset.sizeText)
-                    LabeledContent("Original", value: photo.asset.isCloudOnly.map { $0 ? "In iCloud when last checked" : "On this iPhone when last checked" } ?? "Not checked")
-                    if photo.asset.isFavorite { LabeledContent("Favorite", value: "Yes") }
+                    LabeledContent("Original", value: photo.asset.isCloudOnly.map { $0 ? tr("In iCloud when last checked") : tr("On this iPhone when last checked") } ?? tr("Not checked"))
+                    if photo.asset.isFavorite { LabeledContent("Favorite", value: tr("Yes")) }
                     if photo.category != nil || category != nil {
                         Picker("Category", selection: Binding { category ?? photo.category ?? .other } set: { new in
                             category = new
@@ -303,7 +304,7 @@ struct PhotoDetails: View {
                                 do { try await model.index.correctCategory(new, for: photo.id); await model.refresh() } catch { model.report(error) }
                             }
                         }) {
-                            ForEach(PhotoCategory.allCases) { Text($0.title).tag($0) }
+                            ForEach(PhotoCategory.allCases) { Text(trCore($0.title)).tag($0) }
                         }
                         .tint(Theme.keep)
                     }
@@ -323,19 +324,19 @@ struct QualityCard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text("Technical quality").font(.headline)
                 Spacer()
-                Text(report.grade.title).font(.headline).foregroundStyle(report.overall >= 40 ? Theme.keep : Theme.caution)
+                Text(trCore(report.grade.title)).font(.headline).foregroundStyle(report.overall >= 40 ? Theme.keep : Theme.caution)
             }
-            bar("Sharpness", report.sharpness)
-            bar("Exposure", report.exposure)
-            bar("Contrast", report.contrast)
-            LabeledContent("Resolution", value: "\(report.resolutionLabel), \(report.megapixels.formatted(.number.precision(.fractionLength(1)))) MP").font(.subheadline)
-            ForEach(report.findings, id: \.self) { Text($0.explanation).font(.footnote).foregroundStyle(Theme.secondaryInk) }
+            bar(tr("Sharpness"), report.sharpness)
+            bar(tr("Exposure"), report.exposure)
+            bar(tr("Contrast"), report.contrast)
+            LabeledContent("Resolution", value: tr("\(trCore(report.resolutionLabel)), \(report.megapixels.formatted(.number.precision(.fractionLength(1)))) MP")).font(.subheadline)
+            ForEach(report.findings, id: \.self) { Text(trCore($0.explanation)).font(.footnote).foregroundStyle(Theme.secondaryInk) }
         }
     }
 
     private func bar(_ name: String, _ value: Int?) -> some View {
         VStack(spacing: 4) {
-            LabeledContent(name, value: value.map { "\($0)/100" } ?? "Not judged").font(.subheadline.monospacedDigit())
+            LabeledContent(name, value: value.map { "\($0)/100" } ?? tr("Not judged")).font(.subheadline.monospacedDigit())
             ProgressView(value: Double(value ?? 0), total: 100).tint(Theme.keep).accessibilityHidden(true)
         }
     }

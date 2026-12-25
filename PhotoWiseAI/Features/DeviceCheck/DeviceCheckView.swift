@@ -81,8 +81,8 @@ struct DeviceCheckView: View {
             do {
                 report = try await DeviceCheck.run(limit: limit, settings: settings) { p in Task { @MainActor in progress = p } }
             } catch is CancellationError {
-                problem = "Check stopped."
-            } catch { problem = "The check failed: \(error.localizedDescription)" }
+                problem = tr("Check stopped.")
+            } catch { problem = tr("The check failed: \(error.localizedDescription)") }
             UIApplication.shared.isIdleTimerDisabled = false
             task = nil
         }
@@ -92,7 +92,7 @@ struct DeviceCheckView: View {
         isAdding = true
         problem = nil
         Task {
-            do { try await TestPhotos.add(); added = true } catch { problem = "The test photos could not be added: \(error.localizedDescription)" }
+            do { try await TestPhotos.add(); added = true } catch { problem = tr("The test photos could not be added: \(error.localizedDescription)") }
             isAdding = false
         }
     }

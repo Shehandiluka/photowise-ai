@@ -160,7 +160,7 @@ public struct ImageAnalysisRecord: Sendable, Hashable {
     public init(
         assetIdentifier: String, perceptualHash: UInt64? = nil, differenceHash: UInt64? = nil,
         hashIsReliable: Bool = true, featurePrint: FeatureVector? = nil, quality: QualityReport? = nil,
-        faceQuality: Double? = nil, category: PhotoCategory? = nil, previewEdge: Int? = nil,
+        faceQuality: Double? = nil, category: PhotoCategory? = nil, previewEdge: Int? = nil, thumbprint: Thumbprint? = nil,
         analysisVersion: Int = ImageAnalysisRecord.currentVersion
     ) {
         self.assetIdentifier = assetIdentifier
@@ -172,6 +172,7 @@ public struct ImageAnalysisRecord: Sendable, Hashable {
         self.faceQuality = faceQuality
         self.category = category
         self.previewEdge = previewEdge
+        self.thumbprint = thumbprint
         self.analysisVersion = analysisVersion
     }
 }

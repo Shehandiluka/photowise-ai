@@ -25,17 +25,17 @@ struct ScanView: View {
         Card {
             Text(p.fraction.formatted(.percent.precision(.fractionLength(0)))).font(.figure).contentTransition(.numericText())
             ProgressView(value: p.fraction).tint(Theme.keep)
-            Text(p.isPaused ? "Paused" : p.stage.title).font(.headline)
+            Text(p.isPaused ? tr("Paused") : trCore(p.stage.title)).font(.headline)
             if let seconds = p.estimatedSecondsRemaining {
                 Text("About \(Duration.seconds(max(60, seconds)).formatted(.units(allowed: [.hours, .minutes], width: .wide, maximumUnitCount: 2))) left")
                     .font(.subheadline).foregroundStyle(Theme.secondaryInk)
             }
         }
         Card {
-            row("Found in your library", p.discovered)
-            row("Checked", p.analyzed).accessibilityElement(children: .combine).accessibilityIdentifier("scanChecked")
-            row("Skipped", p.skipped)
-            row("Left to check", p.remaining)
+            row(tr("Found in your library"), p.discovered)
+            row(tr("Checked"), p.analyzed).accessibilityElement(children: .combine).accessibilityIdentifier("scanChecked")
+            row(tr("Skipped"), p.skipped)
+            row(tr("Left to check"), p.remaining)
         }
         HStack(spacing: 12) {
             if p.isPaused {
@@ -65,10 +65,10 @@ struct ScanView: View {
                     .font(.headline)
                     .foregroundStyle(s.coversWholeLibrary ? Theme.keep : Theme.caution)
                     .accessibilityIdentifier("scanFinished")
-                row("Checked", s.analyzed)
-                row("Skipped", s.skipped)
+                row(tr("Checked"), s.analyzed)
+                row(tr("Skipped"), s.skipped)
                 ForEach(s.skipReasons.sorted { $0.value > $1.value }, id: \.key) { reason, n in
-                    Text("\(n.formatted()): \(reason.explanation)").font(.footnote).foregroundStyle(Theme.secondaryInk)
+                    Text("\(n.formatted()): \(trCore(reason.explanation))").font(.footnote).foregroundStyle(Theme.secondaryInk)
                 }
                 if s.access == .limited {
                     Text("Only the photos you picked were checked, because access is limited.").font(.footnote).foregroundStyle(Theme.secondaryInk)
@@ -81,7 +81,7 @@ struct ScanView: View {
             Button("See results") { dismiss() }.buttonStyle(PrimaryButtonStyle())
         } else {
             Card {
-                Text(model.scanMessage ?? "No scan is running.").font(.headline)
+                Text(model.scanMessage ?? tr("No scan is running.")).font(.headline)
                 Text("\(plural(model.stats.analyzed, "item")) checked so far, \(model.stats.pending.formatted()) to go.").foregroundStyle(Theme.secondaryInk)
             }
             Button(model.stats.pending > 0 ? "Continue scan" : "Scan my library") { model.startScan() }.buttonStyle(PrimaryButtonStyle())

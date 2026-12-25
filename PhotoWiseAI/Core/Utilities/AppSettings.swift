@@ -8,9 +8,9 @@ enum SimilarityLevel: String, CaseIterable, Identifiable {
     var title: String { rawValue.capitalized }
     var explanation: String {
         switch self {
-        case .strict: return "Groups only photos that are almost the same."
-        case .balanced: return "Groups shots of the same moment from slightly different angles."
-        case .relaxed: return "Groups more loosely. Expect some photos that don’t belong together."
+        case .strict: return tr("Groups only photos that are almost the same.")
+        case .balanced: return tr("Groups shots of the same moment from slightly different angles.")
+        case .relaxed: return tr("Groups more loosely. Expect some photos that don’t belong together.")
         }
     }
     var grouping: GroupingSettings {
@@ -29,6 +29,7 @@ final class AppSettings {
 
     var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: "hasOnboarded") } }
     var similarity: SimilarityLevel { didSet { defaults.set(similarity.rawValue, forKey: "similarity") } }
+    var similarOnAnyDate: Bool { didSet { defaults.set(similarOnAnyDate, forKey: "similarOnAnyDate") } }
     var classifyPhotos: Bool { didSet { defaults.set(classifyPhotos, forKey: "classifyPhotos") } }
     var recentDays: Int { didSet { defaults.set(recentDays, forKey: "recentDays") } }
     var scanInBackground: Bool { didSet { defaults.set(scanInBackground, forKey: "scanInBackground") } }
@@ -42,6 +43,7 @@ final class AppSettings {
         self.defaults = defaults
         hasOnboarded = defaults.bool(forKey: "hasOnboarded")
         similarity = defaults.string(forKey: "similarity").flatMap(SimilarityLevel.init) ?? .balanced
+        similarOnAnyDate = defaults.bool(forKey: "similarOnAnyDate")
         classifyPhotos = defaults.object(forKey: "classifyPhotos") as? Bool ?? true
         recentDays = defaults.object(forKey: "recentDays") as? Int ?? 30
         scanInBackground = defaults.object(forKey: "scanInBackground") as? Bool ?? true
@@ -56,7 +58,9 @@ final class AppSettings {
     var policy: ProtectionPolicy { ProtectionPolicy(recentDays: recentDays) }
 
     func scanOptions(retrySkipped: Bool = true) -> ScanOptions {
-        ScanOptions(classify: classifyPhotos, grouping: similarity.grouping, policy: policy, retrySkipped: retrySkipped, concurrency: {
+        var grouping = similarity.grouping
+        grouping.similarOnAnyDate = similarOnAnyDate
+        return ScanOptions(classify: classifyPhotos, grouping: grouping, policy: policy, retrySkipped: retrySkipped, concurrency: {
             let info = ProcessInfo.processInfo
             switch info.thermalState {
             case .critical: return 1

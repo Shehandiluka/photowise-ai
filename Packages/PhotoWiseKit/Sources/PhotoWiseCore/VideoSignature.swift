@@ -73,6 +73,7 @@ public enum MatchConfidence: Int, Sendable, Codable, CaseIterable, Comparable {
         case (.high, .near): return isVideo ? "Same length, and frames all through the video are nearly the same." : "Almost certainly one picture, with small changes such as compression or light edits."
         case (.high, .burst): return "Taken within seconds of each other and nearly alike."
         case (.high, _): return "Taken close together and very alike, but still separate shots."
+        case (.possible, .near) where !isVideo: return "They look like one picture, but one may be cropped, have something added, or be another shot. Look closely before deleting."
         case (.possible, .near): return "They look the same, but only small previews or the first frame could be compared. Look closely before deleting."
         case (.possible, _): return "The same scene, with visible differences."
         case (.low, _): return "They share a look, and may well be different moments."

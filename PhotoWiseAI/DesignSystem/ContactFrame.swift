@@ -116,12 +116,12 @@ struct AssetPicture: View {
     }
 
     private func text(_ p: ImageProblem) -> String {
-        let small = shown == nil ? "" : "This is only a small preview. "
+        let small = shown == nil ? "" : tr("This is only a small preview. ")
         switch p {
-        case .needsDownload: return small + "The sharp version is in iCloud."
-        case .offline: return small + "You’re offline, and the sharp version is in iCloud."
-        case .missing: return "This item is no longer in your library."
-        case .failed: return small + "Photos couldn’t load the sharp version."
+        case .needsDownload: return small + tr("The sharp version is in iCloud.")
+        case .offline: return small + tr("You’re offline, and the sharp version is in iCloud.")
+        case .missing: return tr("This item is no longer in your library.")
+        case .failed: return small + tr("Photos couldn’t load the sharp version.")
         }
     }
 }

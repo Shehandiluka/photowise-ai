@@ -5,15 +5,20 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
     @State private var isErasing = false
+    @State private var language = AppLanguage.chosen
 
     var body: some View {
         @Bindable var settings = settings
         Form {
             Section {
-                Picker("Similar photos", selection: $settings.similarity) { ForEach(SimilarityLevel.allCases) { Text($0.title).tag($0) } }
+                Picker("Similar photos", selection: $settings.similarity) { ForEach(SimilarityLevel.allCases) { Text(LocalizedStringKey($0.title)).tag($0) } }
                     .onChange(of: settings.similarity) { model.regroup() }
                     .disabled(model.isScanning)
-            } header: { Text("Matching") } footer: { Text(settings.similarity.explanation + " Exact and near duplicates are not affected much.") }
+            } header: { Text("Matching") } footer: { Text(settings.similarity.explanation + " " + tr("Exact and near duplicates are not affected much.")) }
+
+            Section {
+                Toggle("Similar photos from any date", isOn: $settings.similarOnAnyDate).onChange(of: settings.similarOnAnyDate) { model.regroup() }.disabled(model.isScanning)
+            } footer: { Text("Also groups alike photos taken at different times. Finds more, and more that don’t belong together.") }
 
             Section {
                 Picker("Protect recent photos", selection: $settings.recentDays) { ForEach([7, 14, 30, 90], id: \.self) { Text("\($0) days").tag($0) } }
@@ -38,12 +43,17 @@ struct SettingsView: View {
             }
 
             Section {
+                Picker("Language", selection: $language) { ForEach(AppLanguage.all, id: \.0) { Text(verbatim: $0.1).tag($0.0) } }
+                    .onChange(of: language) { AppLanguage.chosen = language }
+            } footer: { if language != AppLanguage.current { Text(verbatim: language == "si" ? "PhotoWise සම්පූර්ණයෙන් වහලා ආයේ අරින්න. එතකොට සිංහලෙන් පේනවා." : "Close PhotoWise completely and open it again to see it in English.") } }
+
+            Section {
                 Button("Erase PhotoWise’s index", role: .destructive) { isErasing = true }
             } footer: { Text("Forgets the scan, your corrections and your marks. Your photos are not touched.") }
 
             Section {
                 LabeledContent("Version", value: "\(info("CFBundleShortVersionString")) (\(info("CFBundleVersion")))")
-                LabeledContent("Made by", value: "Swift Labs")
+                LabeledContent("Made by", value: tr("Swift Labs"))
             }
         }
         .scrollContentBackground(.hidden)
@@ -58,10 +68,10 @@ struct SettingsView: View {
 
     private var accessName: String {
         switch model.access {
-        case .full: return "Full"
-        case .limited: return "Limited"
-        case .notDetermined: return "Not asked yet"
-        case .denied, .restricted: return "Off"
+        case .full: return tr("Full")
+        case .limited: return tr("Limited")
+        case .notDetermined: return tr("Not asked yet")
+        case .denied, .restricted: return tr("Off")
         }
     }
 
