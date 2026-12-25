@@ -18,6 +18,7 @@ enum Route: Hashable {
     case permissions
     case deviceCheck
     case backup
+    case autoBackup
 }
 
 @MainActor @Observable
@@ -25,6 +26,14 @@ final class AppCoordinator {
     var tab: AppTab = .home
     var paths: [AppTab: [Route]] = [:]
     var isDeleting = false
+    /// A computer whose code was just scanned, waiting for the user's yes.
+    var offered: PairedComputer?
+
+    func openAutoBackup() {
+        isDeleting = false
+        tab = .storage
+        paths[.storage] = [.backup, .autoBackup]
+    }
 
     func path(_ tab: AppTab) -> Binding<[Route]> {
         Binding { self.paths[tab] ?? [] } set: { self.paths[tab] = $0 }
@@ -63,6 +72,8 @@ struct MainTabs: View {
         }
         .tint(Theme.keep)
         .sheet(isPresented: $coordinator.isDeleting) { DeletionView() }
+        // Any app or web page can open such a link, so nothing happens without a yes.
+        .onOpenURL { url in if let c = PairedComputer(link: url) { coordinator.openAutoBackup(); coordinator.offered = c } }
         // Last, so the sheet receives it too.
         .environment(coordinator)
     }
@@ -95,6 +106,7 @@ struct MainTabs: View {
         case .permissions: PermissionsView()
         case .deviceCheck: DeviceCheckView()
         case .backup: BackupView()
+        case .autoBackup: AutoBackupView()
         }
     }
 }

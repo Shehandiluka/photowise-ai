@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PhotoWise Backup</title>
+<style>
+:root{--bg:#EEF1F0;--card:#fff;--sunk:#E1E7E5;--ink:#11201D;--dim:#52635F;--keep:#0B6E58;--on:#fff;--line:#D3DBD8;--bad:#B3261B;--ring:#1FA988}
+@media(prefers-color-scheme:dark){:root{--bg:#0C1211;--card:#161E1D;--sunk:#222C2A;--ink:#EAF1EF;--dim:#9DB0AB;--keep:#4CD0AD;--on:#0A1412;--line:#2B3634;--bad:#FF7466;--ring:#4CD0AD}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI","Nirmala UI","Noto Sans Sinhala",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:11px;padding:9px 15px;font-weight:600;background:var(--sunk)}:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.go{background:var(--keep);color:var(--on)}[hidden]{display:none!important}.dim{color:var(--dim)}.num{font-variant-numeric:tabular-nums}.bad{color:var(--bad)}
+.wrap{max-width:860px;margin:0 auto;padding:28px 20px 60px}header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:20px}h1{font-size:28px;line-height:1.2;margin:0;margin-right:auto}h2{font-size:18px;margin:0 0 6px}p{margin:0 0 10px}
+section{background:var(--card);border-radius:16px;padding:20px;margin-bottom:14px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.row>:first-child{flex:1;min-width:200px}
+.path{overflow-wrap:anywhere;font-weight:600}progress{width:100%;height:9px;accent-color:var(--keep)}
+#qr{background:#fff;padding:14px;border-radius:12px;width:min(300px,80vw)}#qr svg{display:block;width:100%}.pair{display:flex;gap:24px;flex-wrap:wrap;margin-top:14px}.pair ol{flex:1;min-width:230px;margin:0;padding-left:22px}.pair li{margin-bottom:10px}
+ul{list-style:none;margin:0;padding:0}li.f,li.p{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line);align-items:center}li.f:first-child,li.p:first-child{border:0}li.f b,li.p b{flex:1;font-weight:600;overflow-wrap:anywhere}
+label{display:flex;gap:10px;align-items:center}input{width:19px;height:19px;accent-color:var(--keep)}footer{display:flex;gap:10px;flex-wrap:wrap}.link{background:none;padding:9px 6px;font-weight:500;color:var(--dim)}
+</style></head><body><div class="wrap">
+<header><h1>PhotoWise Backup</h1><button id="lang" class="link"></button></header>
+<section id="alert" hidden><p class="bad" id="alertText"></p><button id="allow" data-t="allow" hidden></button></section>
+<section><h2 id="status"></h2><p class="dim num" id="statusMore"></p><progress id="prog" max="1" value="0" hidden></progress></section>
+<section><div class="row"><h2 data-t="phones"></h2><button class="go" id="add" data-t="add"></button></div><ul id="phones"></ul>
+<div class="pair" id="pair" hidden><div id="qr"></div><ol><li data-t="p1"></li><li data-t="p2"></li><li data-t="p3"></li></ol></div></section>
+<section><h2 data-t="where"></h2><p class="path" id="folder"></p><p class="dim num" id="free"></p><div class="row" style="justify-content:flex-start"><button id="open" data-t="open" style="flex:none;min-width:0"></button><button id="pick" data-t="pick"></button></div></section>
+<section id="files"><h2 data-t="recent"></h2><ul id="recent"></ul></section>
+<section><label><input type="checkbox" id="auto"><span data-t="auto"></span></label></section>
+<footer><button class="link" id="quit" data-t="quit"></button><button class="link" id="remove" data-t="remove"></button></footer>
+</div><script>
+const token="{{token}}",$=i=>document.getElementById(i);
+const T={en:{other:"සිංහල",phones:"iPhones",add:"Connect an iPhone",p1:"Put the iPhone on the same Wi-Fi as this computer.",p2:"Open the iPhone’s Camera and point it at this code.",p3:"Tap the link that appears and confirm. Don’t show this code to anyone else.",where:"Videos go to",open:"Open folder",pick:"Choose another folder",recent:"Saved videos",auto:"Start with Windows",quit:"Stop until the next start",remove:"Remove from this computer",
+idle:"Ready. Waiting for your iPhone.",none:"Connect your iPhone to begin",busy:n=>`Saving ${n}`,off:"PhotoWise Backup has stopped. Start it again from the Start menu.",total:(n,s)=>`${n} videos saved, ${s}`,noneYet:"Nothing saved yet.",free:s=>`${s} free on this disk`,of:(a,b)=>`${a} of ${b}`,seen:d=>`Last seen ${d}`,forget:"Disconnect",
+sureForget:n=>`Disconnect ${n}? Its saved videos stay.`,sureRemove:"Remove PhotoWise Backup from this computer? The saved videos stay.",gone:"moved or deleted",firewall:"Windows Firewall may be keeping your iPhone out. Allow PhotoWise Backup, then choose Yes when Windows asks.",allow:"Allow",folder:"That folder can’t be reached. If it is on another disk, plug the disk in, or choose another folder.",wifi:"This computer isn’t on a network.",badFolder:"PhotoWise can’t save in that folder. Choose another one.",day:"en-GB"},
+si:{other:"English",phones:"iPhones",add:"iPhone එකක් සම්බන්ධ කරන්න",p1:"iPhone එක මේ computer එක තියෙන Wi-Fi එකටම connect කරන්න.",p2:"iPhone එකේ Camera එක ඇරලා මේ code එකට අල්ලන්න.",p3:"එන link එක tap කරලා තහවුරු කරන්න. මේ code එක වෙන කාටවත් පෙන්නන්න එපා.",where:"Videos save වෙන තැන",open:"Folder එක අරින්න",pick:"වෙන folder එකක් තෝරන්න",recent:"Save කරපු videos",auto:"Windows එක්ක පටන් ගන්න",quit:"ඊළඟ start එක වෙනකම් නවත්තන්න",remove:"මේ computer එකෙන් අයින් කරන්න",
+idle:"සූදානම්. iPhone එක එනකම් බලන් ඉන්නවා.",none:"පටන් ගන්න iPhone එක සම්බන්ධ කරන්න",busy:n=>`${n} save වෙනවා`,off:"PhotoWise Backup නැවතිලා. Start menu එකෙන් ආයේ පටන් ගන්න.",total:(n,s)=>`Videos ${n}ක් save කළා, ${s}`,noneYet:"තාම මොකුත් save කරලා නැහැ.",free:s=>`මේ disk එකේ ${s} ඉතිරියි`,of:(a,b)=>`${b}න් ${a}`,seen:d=>`අන්තිමට ආවේ ${d}`,forget:"විසන්ධි කරන්න",
+sureForget:n=>`${n} විසන්ධි කරන්නද? Save කරපු videos එහෙමම තියෙනවා.`,sureRemove:"PhotoWise Backup මේ computer එකෙන් අයින් කරන්නද? Save කරපු videos එහෙමම තියෙනවා.",gone:"තැන මාරු කරලා හෝ මකලා",firewall:"Windows Firewall එකෙන් iPhone එක නවත්තනවා වෙන්න පුළුවන්. මේක allow කරලා, Windows අහද්දී Yes දෙන්න.",allow:"Allow කරන්න",folder:"ඒ folder එකට යන්න බැහැ. වෙන disk එකක නම් ඒක ගහන්න, නැත්නම් වෙන folder එකක් තෝරන්න.",wifi:"මේ computer එක network එකකට සම්බන්ධ නැහැ.",badFolder:"ඒ folder එකේ save කරන්න බැහැ. වෙන එකක් තෝරන්න.",day:"si-LK"}};
+let s=null,t=T.en,phonesBefore=null;
+const size=n=>n>=1e9?(n/1e9).toFixed(1)+" GB":n>=1e6?Math.round(n/1e6)+" MB":Math.max(1,Math.round(n/1e3))+" KB",day=d=>new Date(d).toLocaleString(t.day,{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+async function call(name,body){const r=await fetch("/api/"+name,{method:"POST",headers:{"X-Token":token,"Content-Type":"application/json"},body:JSON.stringify(body||{})});if(!r.ok)throw 0;return r.json()}
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function draw(){t=T[s.lang]||T.en;document.documentElement.lang=s.lang;document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);$("lang").textContent=t.other;
+$("status").textContent=s.now?t.busy(s.now.name):s.phones.length?t.idle:t.none;$("statusMore").textContent=s.now&&s.now.bytes?t.of(size(s.now.done),size(s.now.bytes)):s.count?t.total(s.count,size(s.bytes)):t.noneYet;
+$("prog").hidden=!(s.now&&s.now.bytes);if(s.now&&s.now.bytes)$("prog").value=s.now.done/s.now.bytes;
+const a=s.problem?t.badFolder:!s.folderOK?t.folder:!s.addresses.length?t.wifi:s.installed&&!s.firewall?t.firewall:"";$("alert").hidden=!a;$("alertText").textContent=a;$("allow").hidden=a!==t.firewall;
+$("folder").textContent=s.folder;$("free").textContent=s.free?t.free(size(s.free)):"";$("auto").checked=s.autostart;$("auto").closest("section").hidden=$("remove").hidden=!s.installed;
+$("phones").replaceChildren(...s.phones.map(p=>{const l=el("li","p");l.append(el("b","",p.name||"iPhone"),el("span","dim num",t.seen(day(p.seen))));const b=el("button","",t.forget);b.onclick=()=>confirm(t.sureForget(p.name||"iPhone"))&&act("forget",{value:p.id});l.append(b);return l}));
+$("files").hidden=!s.recent.length;$("recent").replaceChildren(...s.recent.map(f=>{const l=el("li","f");l.append(el("b","",f.name),el("span","dim num",f.here?size(f.bytes):t.gone),el("span","dim num",day(f.at)));return l}));
+if(phonesBefore!==null&&s.phones.length>phonesBefore)$("pair").hidden=true;phonesBefore=s.phones.length}
+async function act(name,body){try{const pro=await call(name,body);s=pro;draw()}catch{$("status").textContent=t.off;$("statusMore").textContent=""}}
+$("add").onclick=async()=>{const {qr,link}=await call("pair"),n=qr.length;let d="";qr.forEach((r,y)=>r.forEach((v,x)=>{if(v)d+=`M${x} ${y}h1v1h-1z`}));$("qr").innerHTML=`<svg viewBox="0 0 ${n} ${n}" role="img" aria-label="QR" shape-rendering="crispEdges"><path d="${d}"/></svg>`;$("qr").dataset.link=link;$("pair").hidden=false};
+$("open").onclick=()=>act("open");$("pick").onclick=()=>act("pick");$("allow").onclick=()=>act("firewall");$("auto").onchange=e=>act("autostart",{on:e.target.checked});$("lang").onclick=()=>act("lang",{value:s.lang==="si"?"en":"si"});
+$("quit").onclick=async()=>{await call("quit");clearInterval(timer);$("status").textContent=t.off;$("statusMore").textContent=""};$("remove").onclick=async()=>{if(!confirm(t.sureRemove))return;await call("remove");clearInterval(timer);document.querySelector(".wrap").replaceChildren(el("h1","","PhotoWise Backup"),el("p","","✓"))};
+act("state");const timer=setInterval(()=>{if(!document.hidden)act("state")},2500);
+</script></body></html>

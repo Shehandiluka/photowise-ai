@@ -12,6 +12,7 @@ struct BackupView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.l) {
+                AutoBackupLink()
                 if !model.access.canRead { AccessNeeded() } else if !model.hasScanned { ScanCard() } else {
                     if let p = service.problem { Notice(symbol: "exclamationmark.triangle", text: p) }
                     if service.progress.itemsTotal > 0 { transfer } else { steps }
@@ -119,5 +120,25 @@ struct BackupLink: View {
             }
         }
         .buttonStyle(.plain).accessibilityIdentifier("backupLink")
+    }
+}
+
+struct AutoBackupLink: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        NavigationLink(value: Route.autoBackup) {
+            Card {
+                HStack(spacing: Space.m) {
+                    IconTile(symbol: "arrow.triangle.2.circlepath", color: Theme.keep)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Automatic backup").font(.headline)
+                        Text(model.autoBackup.computer.map { tr("Large videos go to \($0.name)") } ?? tr("Large videos, whenever you join your Wi-Fi")).font(.footnote).foregroundStyle(Theme.secondaryInk)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.secondaryInk)
+                }
+            }
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("autoBackupLink")
     }
 }

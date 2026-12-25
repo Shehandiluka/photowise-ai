@@ -26,8 +26,24 @@ struct PhotoKitBackupSource: BackupSource {
         return all.enumerated().filter { Self.wanted.contains($0.element.type) }.map { i, r in
             let isEdited = r.type == .fullSizePhoto || r.type == .fullSizeVideo
             // Photos calls every edited version "FullRender".
-            return BackupFile(name: isEdited ? "\(stem)_edited.\((r.originalFilename as NSString).pathExtension)" : r.originalFilename, index: i)
+            return BackupFile(name: isEdited ? "\(stem)_edited.\((r.originalFilename as NSString).pathExtension)" : r.originalFilename, index: i, isEdited: isEdited)
         }
+    }
+
+    /// Tells one edit of a photo or video from the next. Nil when the recipe can't be read, so nothing is taken for backed up by mistake.
+    func editID(of id: String) async -> String? {
+        let all = Self.resources(id)
+        guard let i = all.firstIndex(where: { $0.type == .adjustmentData }) else { return nil }
+        let digest = DigestBox()
+        do { try await read(BackupFile(name: "", index: i), of: id) { digest.update($0) } } catch { return nil }
+        return digest.value
+    }
+
+    private final class DigestBox: @unchecked Sendable {
+        private let lock = NSLock()
+        private var digest = ContentDigest()
+        func update(_ d: Data) { lock.withLock { digest.update(d) } }
+        var value: String { lock.withLock { digest.finalize() } }
     }
 
     func read(_ file: BackupFile, of id: String, _ body: @escaping @Sendable (Data) async throws -> Void) async throws {
