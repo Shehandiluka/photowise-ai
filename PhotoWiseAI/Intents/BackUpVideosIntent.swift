@@ -17,6 +17,7 @@ struct BackUpVideosIntent: AppIntent, ProgressReportingIntent {
         #if compiler(>=6.4)
         // From iOS 27 on a backup may take as long as it needs, and iOS shows its progress on the Lock Screen.
         if #available(iOS 27.0, *) {
+            do {
             let text = try await performBackgroundTask { @MainActor in
                 let watcher = Task { @MainActor in
                     while !Task.isCancelled { show(model.autoBackup.state); try? await Task.sleep(for: .seconds(1)) }
@@ -25,6 +26,11 @@ struct BackUpVideosIntent: AppIntent, ProgressReportingIntent {
                 return await withTaskCancellationHandler { Self.text(await model.backUp(searches: true)) } onCancel: { Task { @MainActor in model.autoBackup.stop() } }
             }
             return .result(value: text)
+            } catch {
+                // Without the extra time there is still the usual half minute.
+                Log.app.error("Long backup refused: \(String(describing: error), privacy: .public)")
+                if error is CancellationError || Task.isCancelled { throw error }
+            }
         }
         #endif
         // Older versions of iOS give an action 30 seconds. Stopping by ourselves keeps what was sent, and the next run goes on from there.

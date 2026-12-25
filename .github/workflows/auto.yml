@@ -60,11 +60,11 @@ jobs:
           xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test1PairAndSend -resultBundlePath a1.xcresult 2>&1 | tee a1.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
           python3 Scripts/check_auto_backup.py check /tmp/videos /tmp/pc/Videos
       - name: From Shortcuts, with PhotoWise closed
-        if: always() && env.SIM != ''
+        if: always() && env.SIM != '' && matrix.on != 'xcode-27'
         run: |
           python3 Scripts/check_auto_backup.py make /tmp/videos 1; xcrun simctl addmedia "$SIM" /tmp/videos/IMG_9003.MP4
           set -o pipefail
-          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test2FromShortcuts -resultBundlePath a2.xcresult 2>&1 | tee a2.log | grep -E "error:|SHORTCUTS FOUND|Test Case.*(passed|failed|skipped)|Executed"
+          xcodebuild test-without-building -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination "id=$SIM" -derivedDataPath build -only-testing:UITests/AutoBackupUITests/test2FromShortcuts -resultBundlePath a2.xcresult 2>&1 | tee a2.log | grep -E "error:|Test Case.*(passed|failed|skipped)|Executed"
           python3 Scripts/check_auto_backup.py check /tmp/videos /tmp/pc/Videos
       - name: Notes
         if: always()
