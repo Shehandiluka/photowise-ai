@@ -40,6 +40,7 @@ jobs:
           # The test can't reach iOS 27's own question about photos, so access is given beforehand. The tests of that question run on iOS 26.
           if [ "${{ inputs.mac }}" = xcode-27 ]; then
             xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/PhotoWiseAI.app; xcrun simctl privacy "$SIM" grant photos com.swiftlabslk.photowiseai
+            sleep 60  # a new simulator is busy with its photo library for a while
           fi
       - name: UI journey
         run: |
