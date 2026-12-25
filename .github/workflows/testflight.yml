@@ -4,16 +4,23 @@ name: TestFlight
 on: workflow_dispatch
 permissions: { contents: read }
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Are all four secrets there?
+        env: { APPLE_TEAM_ID: "${{ secrets.APPLE_TEAM_ID }}", ASC_KEY_ID: "${{ secrets.ASC_KEY_ID }}", ASC_ISSUER_ID: "${{ secrets.ASC_ISSUER_ID }}", ASC_KEY_P8: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do if test -n "${!v}"; then echo "$v is set"; else echo "::error::$v is missing"; BAD=1; fi; done
+          test -z "$BAD"
   upload:
+    needs: secrets
     runs-on: macos-15
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Check the secrets
-        env: { A: "${{ secrets.APPLE_TEAM_ID }}", B: "${{ secrets.ASC_KEY_ID }}", C: "${{ secrets.ASC_ISSUER_ID }}", D: "${{ secrets.ASC_KEY_P8 }}" }
-        run: |
-          for v in A B C D; do test -n "${!v}" || { echo "::error::A secret is missing. See Reports/APP_STORE_READINESS.md"; exit 1; }; done
-          mkdir -p ~/keys && printf '%s' "$D" > ~/keys/key.p8 && chmod 600 ~/keys/key.p8
+      - name: Put the key in place
+        env: { D: "${{ secrets.ASC_KEY_P8 }}" }
+        run: mkdir -p ~/keys && printf '%s' "$D" > ~/keys/key.p8 && chmod 600 ~/keys/key.p8
       - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -viE 'beta|candidate' | sort -V | tail -1)" && brew install xcodegen && xcodegen generate
       - name: Archive and upload
         env: { TEAM: "${{ secrets.APPLE_TEAM_ID }}", KEY: "${{ secrets.ASC_KEY_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}" }
