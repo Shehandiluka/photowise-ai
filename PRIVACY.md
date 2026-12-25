@@ -5,7 +5,7 @@ PhotoWise AI collects nothing. It has no server, account, advertising or analyti
 **On the device.** All analysis uses Apple's frameworks on the iPhone.
 
 **What is saved.** Photos identifiers, dates, dimensions, sizes, visual fingerprints, quality scores, categories and your
-decisions. Never pictures, locations, file names or recognised text. The app checks whether a photo *has* a location, as a
+decisions, plus a grey copy 48 pixels wide. Never locations, file names or recognised text. The app checks whether a photo *has* a location, as a
 hint that a camera took it, and does not read or store where.
 
 **Network.** The app contacts no server. *Copy to a computer* lets a computer on the same network fetch the files you choose, with a
