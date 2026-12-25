@@ -82,6 +82,15 @@ final class ScaleTests: XCTestCase {
     func testLibraryOf10000() async throws { try require(); try await run(10_000) }
     func testLibraryOf30000() async throws { try require(); try await run(30_000) }
 
+    /// Every photo against every other, with fingerprints as long as Vision's.
+    func testAllPairsOf30000() throws {
+        try require()
+        var r: UInt64 = 88_172_645_463_325_252
+        let v: [FeatureVector?] = (0..<30_000).map { _ in FeatureVector((0..<768).map { _ in r ^= r << 13; r ^= r >> 7; r ^= r << 17; return Float(Int64(bitPattern: r) >> 40) }) }
+        let t = Date(), pairs = SimilaritySearch.pairs(v, within: 0.6)
+        print(String(format: "BENCH allPairs n=30000 length=768 seconds=%.1f found=%d mem=%.0fMB", Date().timeIntervalSince(t), pairs.count, Self.residentMB()))
+    }
+
     private func require() throws {
         guard ProcessInfo.processInfo.environment["PHOTOWISE_BENCH"] == "1" else { throw XCTSkip("Set PHOTOWISE_BENCH=1 to run") }
     }

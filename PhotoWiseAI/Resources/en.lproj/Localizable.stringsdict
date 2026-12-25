@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Allow access so PhotoWise can look for copies and clutter. Everything stays on this iPhone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Allow access so PhotoWise can look for copies and clutter. Everything stays on this iPad.</string>
+			<key>other</key>
+			<string>Allow access so PhotoWise can look for copies and clutter. Everything stays on this iPhone.</string>
+		</dict>
+	</dict>
+	<key>Clear this iPhone, keep the cloud</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Clear this iPad, keep the cloud</string>
+			<key>other</key>
+			<string>Clear this iPhone, keep the cloud</string>
+		</dict>
+	</dict>
+	<key>Connect your computer to the same Wi-Fi as this iPhone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Connect your computer to the same Wi-Fi as this iPad.</string>
+			<key>other</key>
+			<string>Connect your computer to the same Wi-Fi as this iPhone.</string>
+		</dict>
+	</dict>
+	<key>Every check runs on this iPhone with Apple’s own frameworks. PhotoWise has no account, no ads and no analytics. Photos go to a computer only when you copy them there yourself.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Every check runs on this iPad with Apple’s own frameworks. PhotoWise has no account, no ads and no analytics. Photos go to a computer only when you copy them there yourself.</string>
+			<key>other</key>
+			<string>Every check runs on this iPhone with Apple’s own frameworks. PhotoWise has no account, no ads and no analytics. Photos go to a computer only when you copy them there yourself.</string>
+		</dict>
+	</dict>
+	<key>Free space on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Free space on this iPad</string>
+			<key>other</key>
+			<string>Free space on this iPhone</string>
+		</dict>
+	</dict>
+	<key>Google Photos has its own “Free up space” button under your profile picture. It removes iPhone copies that Google itself has checked are backed up. PhotoWise can’t make that check.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Google Photos has its own “Free up space” button under your profile picture. It removes iPad copies that Google itself has checked are backed up. PhotoWise can’t make that check.</string>
+			<key>other</key>
+			<string>Google Photos has its own “Free up space” button under your profile picture. It removes iPhone copies that Google itself has checked are backed up. PhotoWise can’t make that check.</string>
+		</dict>
+	</dict>
+	<key>On this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>On this iPad</string>
+			<key>other</key>
+			<string>On this iPhone</string>
+		</dict>
+	</dict>
+	<key>On this iPhone when last checked</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>On this iPad when last checked</string>
+			<key>other</key>
+			<string>On this iPhone when last checked</string>
+		</dict>
+	</dict>
+	<key>Originals on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Originals on this iPad</string>
+			<key>other</key>
+			<string>Originals on this iPhone</string>
+		</dict>
+	</dict>
+	<key>Photo access is blocked on this iPhone, for example by Screen Time.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Photo access is blocked on this iPad, for example by Screen Time.</string>
+			<key>other</key>
+			<string>Photo access is blocked on this iPhone, for example by Screen Time.</string>
+		</dict>
+	</dict>
+	<key>PhotoWise looks at small previews on this iPhone. Your originals are not downloaded.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>PhotoWise looks at small previews on this iPad. Your originals are not downloaded.</string>
+			<key>other</key>
+			<string>PhotoWise looks at small previews on this iPhone. Your originals are not downloaded.</string>
+		</dict>
+	</dict>
+	<key>Photos stay on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Photos stay on this iPad</string>
+			<key>other</key>
+			<string>Photos stay on this iPhone</string>
+		</dict>
+	</dict>
+	<key>Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Removes it from this iPad, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.</string>
+			<key>other</key>
+			<string>Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.</string>
+		</dict>
+	</dict>
+	<key>Removes the cloud copy. The iPhone copy stays, but may be backed up again.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Removes the cloud copy. The iPad copy stays, but may be backed up again.</string>
+			<key>other</key>
+			<string>Removes the cloud copy. The iPhone copy stays, but may be backed up again.</string>
+		</dict>
+	</dict>
+	<key>Same dimensions and file size, but the originals are not on this iPhone, so they could not be compared byte for byte</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Same dimensions and file size, but the originals are not on this iPad, so they could not be compared byte for byte</string>
+			<key>other</key>
+			<string>Same dimensions and file size, but the originals are not on this iPhone, so they could not be compared byte for byte</string>
+		</dict>
+	</dict>
+	<key>Sharpness not judged: only a small preview is on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Sharpness not judged: only a small preview is on this iPad</string>
+			<key>other</key>
+			<string>Sharpness not judged: only a small preview is on this iPhone</string>
+		</dict>
+	</dict>
+	<key>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPad. Similar shots are not counted.</string>
+			<key>other</key>
+			<string>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.</string>
+		</dict>
+	</dict>
+	<key>The files go straight from this iPhone to your computer, not over the internet. The connection isn’t encrypted, so use your own Wi-Fi and not a public one.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>The files go straight from this iPad to your computer, not over the internet. The connection isn’t encrypted, so use your own Wi-Fi and not a public one.</string>
+			<key>other</key>
+			<string>The files go straight from this iPhone to your computer, not over the internet. The connection isn’t encrypted, so use your own Wi-Fi and not a public one.</string>
+		</dict>
+	</dict>
+	<key>The size of the originals wherever they are kept. With Optimize iPhone Storage on, many of them take little room on this iPhone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>The size of the originals wherever they are kept. With Optimize iPad Storage on, many of them take little room on this iPad.</string>
+			<key>other</key>
+			<string>The size of the originals wherever they are kept. With Optimize iPhone Storage on, many of them take little room on this iPhone.</string>
+		</dict>
+	</dict>
+	<key>The size of the originals, wherever they are. Not the space used on this iPhone. %@ estimated.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>The size of the originals, wherever they are. Not the space used on this iPad. %@ estimated.</string>
+			<key>other</key>
+			<string>The size of the originals, wherever they are. Not the space used on this iPhone. %@ estimated.</string>
+		</dict>
+	</dict>
+	<key>The size of the originals, wherever they are. Not the space used on this iPhone. Screenshots are listed apart from other photos, so nothing is counted twice.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>The size of the originals, wherever they are. Not the space used on this iPad. Screenshots are listed apart from other photos, so nothing is counted twice.</string>
+			<key>other</key>
+			<string>The size of the originals, wherever they are. Not the space used on this iPhone. Screenshots are listed apart from other photos, so nothing is counted twice.</string>
+		</dict>
+	</dict>
+	<key>This iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>This iPad</string>
+			<key>other</key>
+			<string>This iPhone</string>
+		</dict>
+	</dict>
+	<key>This iPhone is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>This iPad is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept.</string>
+			<key>other</key>
+			<string>This iPhone is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept.</string>
+		</dict>
+	</dict>
+	<key>This iPhone isn’t on Wi-Fi. Connect it, or turn on Personal Hotspot and connect the computer to that.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>This iPad isn’t on Wi-Fi. Connect it, or turn on Personal Hotspot and connect the computer to that.</string>
+			<key>other</key>
+			<string>This iPhone isn’t on Wi-Fi. Connect it, or turn on Personal Hotspot and connect the computer to that.</string>
+		</dict>
+	</dict>
+	<key>With backup on, Delete removes it from Google’s cloud and from this iPhone. Delete from device removes only the iPhone copy.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>With backup on, Delete removes it from Google’s cloud and from this iPad. Delete from device removes only the iPad copy.</string>
+			<key>other</key>
+			<string>With backup on, Delete removes it from Google’s cloud and from this iPhone. Delete from device removes only the iPhone copy.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

@@ -208,7 +208,7 @@ final class JourneyTests: XCTestCase {
         }
         app.tabBars.buttons.element(boundBy: 1).tap(); usleep(700_000)
         for _ in 0..<3 { app.swipeDown() }
-        app.buttons["clean.near"].tap(); usleep(1_500_000); shot("49-si-near")
+        app.buttons["clean.burst"].tap(); usleep(1_500_000); shot("49-si-bursts")
         app.buttons.matching(identifier: "groupCard").firstMatch.tap(); sleep(2); shot("49b-si-review")
     }
 

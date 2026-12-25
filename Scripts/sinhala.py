@@ -552,6 +552,22 @@ Strict => තද
 Balanced => මධ්‍යම
 Relaxed => ලිහිල්
 ''')
+add('''
+%@ marked, %@%@ => %1$@ක් mark කරලා, %2$@%3$@
+%lld frames of the video from %@ => %2$@ video එකේ frames %1$lld
+Year => අවුරුද්ද
+photos => photos
+videos => videos
+screenshots => screenshots
+previews => previews
+favorites => favorites
+hidden items => hidden items
+items are => items
+marked items => mark කළ items
+sizes are => sizes
+extra copies => අමතර copies
+possible exact copies => සමාන වෙන්න පුළුවන් copies
+''')
 S['This is only a small preview. ']='මේ පොඩි preview එකක් විතරයි. '
 del S['strict_']; del S['Keep recommended photo']
 
@@ -574,4 +590,9 @@ if __name__ == "__main__":
     q = lambda s: s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
     with open(f"{root}/PhotoWiseAI/Resources/si.lproj/Localizable.strings", "w") as f:
         for k in sorted(S): f.write(f'"{q(k)}" = "{q(S[k])}";\n')
+    # Texts that name the iPhone say iPad on an iPad.
+    import plistlib
+    for lang, text in (("en", lambda k: k), ("si", lambda k: S[k])):
+        d = {k: {"NSStringDeviceSpecificRuleType": {"ipad": text(k).replace("iPhone", "iPad"), "other": text(k)}} for k in sorted(S) if "iPhone" in text(k)}
+        plistlib.dump(d, open(f"{root}/PhotoWiseAI/Resources/{lang}.lproj/Localizable.stringsdict", "wb"))
     print(len(S), "written")

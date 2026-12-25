@@ -148,7 +148,8 @@ final class SyntheticAnalyzer: AssetAnalyzer, @unchecked Sendable {
             assetIdentifier: asset.id, perceptualHash: PerceptualHash.dct(s.image), differenceHash: PerceptualHash.difference(s.image),
             hashIsReliable: PerceptualHash.isInformative(s.image), featurePrint: s.feature,
             quality: asset.kind == .image ? QualityEngine.analyze(s.image, pixelWidth: asset.pixelWidth, pixelHeight: asset.pixelHeight) : nil,
-            category: classify ? CategoryRules.classify(asset: asset, labels: [:], faceCount: 0, text: nil) : nil), false)
+            category: classify ? CategoryRules.classify(asset: asset, labels: [:], faceCount: 0, text: nil) : nil,
+            thumbprint: Thumbprint(s.image)), false)
     }
     func contentHash(of asset: PhotoAssetRecord) async throws -> String? { bytes(asset).map { ContentDigest.hex(of: Data($0.utf8)) } }
 }

@@ -1,0 +1,31 @@
+# Signs the app with your Apple team and uploads it to TestFlight. Runs only when started by hand.
+# Needs four repository secrets: APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, and ASC_KEY_P8 (the text of the .p8 file).
+name: TestFlight
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets
+        env: { A: "${{ secrets.APPLE_TEAM_ID }}", B: "${{ secrets.ASC_KEY_ID }}", C: "${{ secrets.ASC_ISSUER_ID }}", D: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          for v in A B C D; do test -n "${!v}" || { echo "::error::A secret is missing. See Reports/APP_STORE_READINESS.md"; exit 1; }; done
+          mkdir -p ~/keys && printf '%s' "$D" > ~/keys/key.p8 && chmod 600 ~/keys/key.p8
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -viE 'beta|candidate' | sort -V | tail -1)" && brew install xcodegen && xcodegen generate
+      - name: Archive and upload
+        env: { TEAM: "${{ secrets.APPLE_TEAM_ID }}", KEY: "${{ secrets.ASC_KEY_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}" }
+        run: |
+          set -o pipefail
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $HOME/keys/key.p8 -authenticationKeyID $KEY -authenticationKeyIssuerID $ISSUER"
+          BUILD=$(( $(date -u +%s) / 60 ))
+          xcodebuild archive -project PhotoWiseAI.xcodeproj -scheme PhotoWiseAI -destination 'generic/platform=iOS' -archivePath a.xcarchive DEVELOPMENT_TEAM=$TEAM CURRENT_PROJECT_VERSION=$BUILD $AUTH | grep -E "error:|warning: .*sign|SUCCEEDED|FAILED"
+          cat > export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>teamID</key><string>$TEAM</string></dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath a.xcarchive -exportOptionsPlist export.plist -exportPath out $AUTH | grep -E "error:|SUCCEEDED|FAILED|Upload"
+      - if: always()
+        run: rm -rf ~/keys

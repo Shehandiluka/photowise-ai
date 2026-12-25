@@ -11,7 +11,7 @@ for _ in range(120):
     try: page = get("/").read(); break
     except Exception: time.sleep(2)
 else: sys.exit("BACKUP the page never came up")
-print("BACKUP page", len(page))
+print("BACKUP page", len(page)); time.sleep(15)  # leaves the test time to see the code
 try: get("/api/shelves"); sys.exit("BACKUP served without a code!")
 except urllib.error.HTTPError as e: print("BACKUP without code", e.code)
 get("/api/login", b"123456", "text/plain")

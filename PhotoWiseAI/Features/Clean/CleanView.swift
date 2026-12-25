@@ -93,7 +93,7 @@ private struct CategoryCard: View {
                     Text(item.count.formatted()).font(.title2.weight(.semibold).monospacedDigit())
                     Text(item.unit).font(.footnote).foregroundStyle(Theme.secondaryInk)
                 }
-                Text(item.count == 0 ? "Nothing here" : item.size).font(.footnote.monospacedDigit()).foregroundStyle(item.count == 0 ? Theme.secondaryInk : item.color)
+                Text(item.count == 0 ? tr("Nothing here") : item.size).font(.footnote.monospacedDigit()).foregroundStyle(item.count == 0 ? Theme.secondaryInk : item.color)
             }
             Text(item.detail).font(.caption).foregroundStyle(Theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

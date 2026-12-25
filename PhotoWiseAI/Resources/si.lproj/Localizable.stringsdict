@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Allow access so PhotoWise can look for copies and clutter. Everything stays on this iPhone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Copies සහ අනවශ්‍ය ඒවා හොයන්න අවසර දෙන්න. ඔක්කොම මේ iPad එකේම තියෙනවා.</string>
+			<key>other</key>
+			<string>Copies සහ අනවශ්‍ය ඒවා හොයන්න අවසර දෙන්න. ඔක්කොම මේ iPhone එකේම තියෙනවා.</string>
+		</dict>
+	</dict>
+	<key>Clear this iPhone, keep the cloud</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>iPad එකෙන් අයින් කරලා cloud එකේ තියාගන්න</string>
+			<key>other</key>
+			<string>iPhone එකෙන් අයින් කරලා cloud එකේ තියාගන්න</string>
+		</dict>
+	</dict>
+	<key>Connect your computer to the same Wi-Fi as this iPhone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Computer එකයි මේ iPad එකයි එකම Wi-Fi එකට සම්බන්ධ කරන්න.</string>
+			<key>other</key>
+			<string>Computer එකයි මේ iPhone එකයි එකම Wi-Fi එකට සම්බන්ධ කරන්න.</string>
+		</dict>
+	</dict>
+	<key>Every check runs on this iPhone with Apple’s own frameworks. PhotoWise has no account, no ads and no analytics. Photos go to a computer only when you copy them there yourself.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>හැම පරීක්ෂාවක්ම මේ iPad එකේම, Apple ගේ frameworks වලින් වෙනවා. Account, ads, analytics කිසිවක් නැහැ. Computer එකකට photos යන්නේ ඔයාම copy කළොත් විතරයි.</string>
+			<key>other</key>
+			<string>හැම පරීක්ෂාවක්ම මේ iPhone එකේම, Apple ගේ frameworks වලින් වෙනවා. Account, ads, analytics කිසිවක් නැහැ. Computer එකකට photos යන්නේ ඔයාම copy කළොත් විතරයි.</string>
+		</dict>
+	</dict>
+	<key>Free space on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකේ හිස් ඉඩ</string>
+			<key>other</key>
+			<string>මේ iPhone එකේ හිස් ඉඩ</string>
+		</dict>
+	</dict>
+	<key>Google Photos has its own “Free up space” button under your profile picture. It removes iPhone copies that Google itself has checked are backed up. PhotoWise can’t make that check.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Google Photos එකේ profile picture එක යට “Free up space” button එකක් තියෙනවා. Backup වෙලා කියලා Google තහවුරු කළ iPad copies එකෙන් අයින් කරනවා. ඒ පරීක්ෂාව PhotoWise එකට කරන්න බැහැ.</string>
+			<key>other</key>
+			<string>Google Photos එකේ profile picture එක යට “Free up space” button එකක් තියෙනවා. Backup වෙලා කියලා Google තහවුරු කළ iPhone copies එකෙන් අයින් කරනවා. ඒ පරීක්ෂාව PhotoWise එකට කරන්න බැහැ.</string>
+		</dict>
+	</dict>
+	<key>On this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකේ</string>
+			<key>other</key>
+			<string>මේ iPhone එකේ</string>
+		</dict>
+	</dict>
+	<key>On this iPhone when last checked</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>අන්තිමට බලද්දී මේ iPad එකේ</string>
+			<key>other</key>
+			<string>අන්තිමට බලද්දී මේ iPhone එකේ</string>
+		</dict>
+	</dict>
+	<key>Originals on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකේ originals</string>
+			<key>other</key>
+			<string>මේ iPhone එකේ originals</string>
+		</dict>
+	</dict>
+	<key>Photo access is blocked on this iPhone, for example by Screen Time.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකේ photo අවසරය වහලා, උදාහරණයක් විදිහට Screen Time එකෙන්.</string>
+			<key>other</key>
+			<string>මේ iPhone එකේ photo අවසරය වහලා, උදාහරණයක් විදිහට Screen Time එකෙන්.</string>
+		</dict>
+	</dict>
+	<key>PhotoWise looks at small previews on this iPhone. Your originals are not downloaded.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>PhotoWise බලන්නේ මේ iPad එකේ තියෙන පොඩි previews. Originals download වෙන්නේ නැහැ.</string>
+			<key>other</key>
+			<string>PhotoWise බලන්නේ මේ iPhone එකේ තියෙන පොඩි previews. Originals download වෙන්නේ නැහැ.</string>
+		</dict>
+	</dict>
+	<key>Photos stay on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Photos මේ iPad එකේම තියෙනවා</string>
+			<key>other</key>
+			<string>Photos මේ iPhone එකේම තියෙනවා</string>
+		</dict>
+	</dict>
+	<key>Removes it from this iPhone, and from iCloud and your other Apple devices if iCloud Photos is on. A finished Google Photos backup normally stays.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකෙන් මැකෙනවා. iCloud Photos on නම් iCloud එකෙනුත් අනිත් Apple devices වලිනුත් මැකෙනවා. ඉවර වුණු Google Photos backup එක සාමාන්‍යයෙන් තියෙනවා.</string>
+			<key>other</key>
+			<string>මේ iPhone එකෙන් මැකෙනවා. iCloud Photos on නම් iCloud එකෙනුත් අනිත් Apple devices වලිනුත් මැකෙනවා. ඉවර වුණු Google Photos backup එක සාමාන්‍යයෙන් තියෙනවා.</string>
+		</dict>
+	</dict>
+	<key>Removes the cloud copy. The iPhone copy stays, but may be backed up again.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Cloud එකේ එක මැකෙනවා. iPad එකේ එක තියෙනවා, ඒත් ආයේ backup වෙන්න පුළුවන්.</string>
+			<key>other</key>
+			<string>Cloud එකේ එක මැකෙනවා. iPhone එකේ එක තියෙනවා, ඒත් ආයේ backup වෙන්න පුළුවන්.</string>
+		</dict>
+	</dict>
+	<key>Same dimensions and file size, but the originals are not on this iPhone, so they could not be compared byte for byte</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මිනුම් සහ ප්‍රමාණය සමානයි. ඒත් originals මේ iPad එකේ නැති නිසා byte එකින් එක සසඳන්න බැරි වුණා</string>
+			<key>other</key>
+			<string>මිනුම් සහ ප්‍රමාණය සමානයි. ඒත් originals මේ iPhone එකේ නැති නිසා byte එකින් එක සසඳන්න බැරි වුණා</string>
+		</dict>
+	</dict>
+	<key>Sharpness not judged: only a small preview is on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>පැහැදිලි බව මැන්නේ නැහැ: මේ iPad එකේ තියෙන්නේ පොඩි preview එකක් විතරයි</string>
+			<key>other</key>
+			<string>පැහැදිලි බව මැන්නේ නැහැ: මේ iPhone එකේ තියෙන්නේ පොඩි preview එකක් විතරයි</string>
+		</dict>
+	</dict>
+	<key>Space returns once Recently Deleted is emptied. If the originals were only in iCloud, it returns there and not on this iPhone. Similar shots are not counted.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Recently Deleted හිස් කළාම ඉඩ එනවා. Originals iCloud එකේ විතරක් තිබුණා නම් ඉඩ එන්නේ iCloud එකට, මේ iPad එකට නෙවෙයි. සමාන shots ගණන් ගන්නේ නැහැ.</string>
+			<key>other</key>
+			<string>Recently Deleted හිස් කළාම ඉඩ එනවා. Originals iCloud එකේ විතරක් තිබුණා නම් ඉඩ එන්නේ iCloud එකට, මේ iPhone එකට නෙවෙයි. සමාන shots ගණන් ගන්නේ නැහැ.</string>
+		</dict>
+	</dict>
+	<key>The files go straight from this iPhone to your computer, not over the internet. The connection isn’t encrypted, so use your own Wi-Fi and not a public one.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Files යන්නේ මේ iPad එකෙන් කෙළින්ම computer එකට, internet එක හරහා නෙවෙයි. සම්බන්ධතාව encrypt වෙලා නැහැ. ඒ නිසා ඔයාගේම Wi-Fi එකක් පාවිච්චි කරන්න, පොදු එකක් එපා.</string>
+			<key>other</key>
+			<string>Files යන්නේ මේ iPhone එකෙන් කෙළින්ම computer එකට, internet එක හරහා නෙවෙයි. සම්බන්ධතාව encrypt වෙලා නැහැ. ඒ නිසා ඔයාගේම Wi-Fi එකක් පාවිච්චි කරන්න, පොදු එකක් එපා.</string>
+		</dict>
+	</dict>
+	<key>The size of the originals wherever they are kept. With Optimize iPhone Storage on, many of them take little room on this iPhone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Originals තියෙන්නේ කොහේ වුණත් ඒවායේ ප්‍රමාණය. Optimize iPad Storage on නම්, ගොඩක් ඒවා මේ iPad එකේ ගන්නේ පොඩි ඉඩක්.</string>
+			<key>other</key>
+			<string>Originals තියෙන්නේ කොහේ වුණත් ඒවායේ ප්‍රමාණය. Optimize iPhone Storage on නම්, ගොඩක් ඒවා මේ iPhone එකේ ගන්නේ පොඩි ඉඩක්.</string>
+		</dict>
+	</dict>
+	<key>The size of the originals, wherever they are. Not the space used on this iPhone. %@ estimated.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Originals කොහේ තිබුණත් ඒවායේ ප්‍රමාණය. මේ iPad එකේ ගන්න ඉඩ නෙවෙයි. %@ ඇස්තමේන්තු.</string>
+			<key>other</key>
+			<string>Originals කොහේ තිබුණත් ඒවායේ ප්‍රමාණය. මේ iPhone එකේ ගන්න ඉඩ නෙවෙයි. %@ ඇස්තමේන්තු.</string>
+		</dict>
+	</dict>
+	<key>The size of the originals, wherever they are. Not the space used on this iPhone. Screenshots are listed apart from other photos, so nothing is counted twice.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Originals කොහේ තිබුණත් ඒවායේ ප්‍රමාණය. මේ iPad එකේ ගන්න ඉඩ නෙවෙයි. Screenshots අනිත් photos වලින් වෙනම ගණන් ගන්න නිසා දෙපාරක් ගණන් වෙන්නේ නැහැ.</string>
+			<key>other</key>
+			<string>Originals කොහේ තිබුණත් ඒවායේ ප්‍රමාණය. මේ iPhone එකේ ගන්න ඉඩ නෙවෙයි. Screenshots අනිත් photos වලින් වෙනම ගණන් ගන්න නිසා දෙපාරක් ගණන් වෙන්නේ නැහැ.</string>
+		</dict>
+	</dict>
+	<key>This iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එක</string>
+			<key>other</key>
+			<string>මේ iPhone එක</string>
+		</dict>
+	</dict>
+	<key>This iPhone is out of space, so results can’t be saved. Free a little space, then continue. Finished work is kept.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එකේ ඉඩ ඉවරයි. ඒ නිසා ප්‍රතිඵල save කරන්න බැහැ. ටිකක් ඉඩ හදලා ඉදිරියට යන්න. මෙතෙක් කළ දේ තියෙනවා.</string>
+			<key>other</key>
+			<string>මේ iPhone එකේ ඉඩ ඉවරයි. ඒ නිසා ප්‍රතිඵල save කරන්න බැහැ. ටිකක් ඉඩ හදලා ඉදිරියට යන්න. මෙතෙක් කළ දේ තියෙනවා.</string>
+		</dict>
+	</dict>
+	<key>This iPhone isn’t on Wi-Fi. Connect it, or turn on Personal Hotspot and connect the computer to that.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>මේ iPad එක Wi-Fi එකේ නැහැ. සම්බන්ධ කරන්න, නැත්නම් Personal Hotspot on කරලා computer එක ඒකට සම්බන්ධ කරන්න.</string>
+			<key>other</key>
+			<string>මේ iPhone එක Wi-Fi එකේ නැහැ. සම්බන්ධ කරන්න, නැත්නම් Personal Hotspot on කරලා computer එක ඒකට සම්බන්ධ කරන්න.</string>
+		</dict>
+	</dict>
+	<key>With backup on, Delete removes it from Google’s cloud and from this iPhone. Delete from device removes only the iPhone copy.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>Backup on නම්, Delete කළාම Google cloud එකෙනුත් මේ iPad එකෙනුත් මැකෙනවා. Delete from device කළොත් iPad එකේ එක විතරයි මැකෙන්නේ.</string>
+			<key>other</key>
+			<string>Backup on නම්, Delete කළාම Google cloud එකෙනුත් මේ iPhone එකෙනුත් මැකෙනවා. Delete from device කළොත් iPhone එකේ එක විතරයි මැකෙන්නේ.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

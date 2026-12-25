@@ -37,7 +37,7 @@ extension PhotoAssetRecord {
 
 /// "3 items". Sinhala puts the number after the noun and needs no plural here: "items 3ක්".
 func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String {
-    AppLanguage.current == "si" ? "\(trCore(one)) \(n.formatted())ක්" : "\(n.formatted()) \(n == 1 ? one : many ?? one + "s")"
+    AppLanguage.current == "si" ? "\(trCore(many ?? one + "s")) \(n.formatted())ක්" : "\(n.formatted()) \(n == 1 ? one : many ?? one + "s")"
 }
 
 extension Array where Element == PhotoAssetRecord {
