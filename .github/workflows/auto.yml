@@ -36,7 +36,7 @@ jobs:
       - name: Xcode
         run: |
           sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | grep -viE 'candidate' | sort -V | tail -1)"
-          sw_vers; xcodebuild -version; xcrun simctl list runtimes | grep iOS; brew install xcodegen >/dev/null; which go || brew install go; xcodegen generate
+          ls -d /Applications/Xcode*; sw_vers; xcodebuild -version; xcrun simctl list runtimes | grep iOS; brew install xcodegen >/dev/null; which go || brew install go; xcodegen generate
       - name: Build
         run: |
           SIM=$(xcrun simctl list devices available | grep -Eo 'iPhone 1[678] Pro \([0-9A-F-]{36}\)' | tail -1 | grep -Eo '[0-9A-F-]{36}'); echo "SIM=$SIM" >> $GITHUB_ENV

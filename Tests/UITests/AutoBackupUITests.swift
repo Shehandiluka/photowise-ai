@@ -73,17 +73,30 @@ final class AutoBackupUITests: XCTestCase {
         sleep(6)
         for b in ["Continue", "Not Now", "Get Started"] where shortcuts.buttons[b].exists { shortcuts.buttons[b].firstMatch.tap(); sleep(2) }
         shot("60-shortcuts")
-        let tile = shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Back up large videos'")).firstMatch
-        if !tile.exists { let back = shortcuts.navigationBars.buttons.firstMatch; if back.exists, back.isHittable { shot("60b"); } }
-        for name in ["PhotoWise AI", "All Shortcuts", "Shortcuts", "App Shortcuts"] where !tile.exists {
-            let e = shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label == %@", name)).firstMatch
-            if e.exists, e.isHittable { e.tap(); sleep(3) }
+        func named(_ text: String) -> XCUIElement { shortcuts.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch }
+        let tile = named("Back up large videos")
+        if !tile.exists {
+            // iOS 27 doesn't list actions of apps among the shortcuts, so one is made, as in the automation.
+            let add = shortcuts.buttons["main.button.newshortcut"].exists ? shortcuts.buttons["main.button.newshortcut"] : shortcuts.buttons["New Shortcut"]
+            add.tap(); sleep(4)
+            shot("61a-new")
+            for b in ["Continue", "Not Now", "Skip", "Create Manually", "Add Action", "Add Actions"] where shortcuts.buttons[b].exists && shortcuts.buttons[b].isHittable { shortcuts.buttons[b].firstMatch.tap(); sleep(2) }
+            let field = shortcuts.searchFields.firstMatch.exists ? shortcuts.searchFields.firstMatch : shortcuts.textFields.firstMatch
+            if field.exists { field.tap(); sleep(1); field.typeText("PhotoWise"); sleep(4) }
+            shot("61b-search")
+            if !tile.exists { print("SHORTCUTS TREE", shortcuts.debugDescription) }
+            XCTAssertTrue(tile.exists, "the action isn't in Shortcuts")
+            tile.tap(); sleep(3)
+            shot("61c-added")
+            for b in ["Close", "Done", "Cancel"] where !shortcuts.buttons["Run"].exists && !shortcuts.buttons["Play"].exists { if shortcuts.buttons[b].exists { shortcuts.buttons[b].firstMatch.tap(); sleep(2) } }
+            let run = shortcuts.buttons.matching(NSPredicate(format: "label IN {'Run', 'Play', 'Run Shortcut'} OR identifier CONTAINS[c] 'play' OR identifier CONTAINS[c] 'run'")).firstMatch
+            if !run.exists { print("SHORTCUTS TREE", shortcuts.debugDescription) }
+            XCTAssertTrue(run.exists, "no way to run it")
+            run.tap()
+        } else {
+            shot("61-shortcuts-app")
+            tile.tap()
         }
-        for _ in 0..<3 where !tile.exists { shortcuts.swipeUp(); sleep(1) }
-        shot("61-shortcuts-app")
-        if !tile.exists { print("SHORTCUTS TREE", shortcuts.debugDescription) }
-        XCTAssertTrue(tile.exists, "the action isn't in Shortcuts")
-        tile.tap()
         sleep(4)
         shot("62-running")
         sleep(40)
